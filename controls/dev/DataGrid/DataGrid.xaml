@@ -1,0 +1,73 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Microsoft.UI.Xaml.Controls">
+
+    <!-- DataGrid default style (scaffold). Declares the template parts and visual-state groups from
+         05-lld.md; states carry no setters or triggers until the theming increment (inc-08). -->
+    <Style TargetType="controls:DataGrid">
+        <Setter Property="Background" Value="{ThemeResource DataGridBackground}" />
+        <Setter Property="Foreground" Value="{ThemeResource DataGridCellForeground}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource DataGridBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="controls:DataGrid">
+                    <Grid x:Name="PART_Root"
+                          Background="{TemplateBinding Background}"
+                          BorderBrush="{TemplateBinding BorderBrush}"
+                          BorderThickness="{TemplateBinding BorderThickness}"
+                          CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="Disabled" />
+                            </VisualStateGroup>
+                            <VisualStateGroup x:Name="FrozenStates">
+                                <VisualState x:Name="NoFrozenColumns" />
+                                <VisualState x:Name="FrozenColumns" />
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border x:Name="PART_ColumnHeadersHost"
+                                Grid.Row="0"
+                                Background="{ThemeResource DataGridColumnHeaderBackground}"
+                                BorderBrush="{ThemeResource DataGridGridLinesBrush}"
+                                BorderThickness="0,0,0,1">
+                            <StackPanel x:Name="PART_ColumnHeadersPresenter"
+                                        Orientation="Horizontal"
+                                        HorizontalAlignment="Left" />
+                        </Border>
+                        <ScrollViewer x:Name="PART_ScrollViewer"
+                                      Grid.Row="1"
+                                      HorizontalScrollMode="Auto"
+                                      HorizontalScrollBarVisibility="Auto"
+                                      VerticalScrollMode="Auto"
+                                      VerticalScrollBarVisibility="Auto">
+                            <ItemsRepeater x:Name="PART_RowsRepeater">
+                                <ItemsRepeater.Layout>
+                                    <StackLayout Orientation="Vertical" />
+                                </ItemsRepeater.Layout>
+                            </ItemsRepeater>
+                        </ScrollViewer>
+                        <Rectangle x:Name="PART_FrozenEdgeDivider"
+                                   Grid.RowSpan="2"
+                                   Width="1"
+                                   HorizontalAlignment="Left"
+                                   Fill="{ThemeResource DataGridFrozenEdgeDividerBrush}"
+                                   Visibility="Collapsed"
+                                   IsHitTestVisible="False"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

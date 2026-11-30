@@ -43,6 +43,7 @@ steps:
         controls\dev\Breadcrumb\Strings\en-us\Resources.resw
         controls\dev\ColorPicker\Strings\en-us\Resources.resw
         controls\dev\CommandBarFlyout\Strings\en-us\Resources.resw
+        controls\dev\DataGrid\Strings\en-us\Resources.resw
         controls\dev\InfoBar\Strings\en-us\Resources.resw
         controls\dev\InkToolbar\Strings\en-us\Resources.resw
         controls\dev\ItemContainer\Strings\en-us\Resources.resw

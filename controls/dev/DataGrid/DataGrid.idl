@@ -1,0 +1,196 @@
+namespace MU_XC_NAMESPACE
+{
+
+[MUX_PREVIEW]
+[webhosthidden]
+enum DataGridSelectionMode
+{
+    Extended = 0,
+    Single = 1,
+    None = 2,
+};
+
+[MUX_PREVIEW]
+[webhosthidden]
+enum DataGridSelectionUnit
+{
+    FullRow = 0,
+    Cell = 1,
+};
+
+[MUX_PREVIEW]
+[webhosthidden]
+[contentproperty("Header")]
+[MUX_PROPERTY_CHANGED_CALLBACK_METHODNAME("OnPropertyChanged")]
+unsealed runtimeclass DataGridColumn : Microsoft.UI.Xaml.DependencyObject
+{
+    protected DataGridColumn();
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    Object Header { get; set; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    [MUX_DEFAULT_VALUE("winrt::GridLength{ 1.0, winrt::GridUnitType::Auto }")]
+    Microsoft.UI.Xaml.GridLength Width { get; set; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    [MUX_DEFAULT_VALUE("20.0")]
+    Double MinWidth { get; set; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    [MUX_DEFAULT_VALUE("std::numeric_limits<double>::infinity()")]
+    Double MaxWidth { get; set; };
+
+    [MUX_DEFAULT_VALUE("0.0")]
+    Double ActualWidth { get; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    [MUX_DEFAULT_VALUE("true")]
+    Boolean CanUserResize { get; set; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    [MUX_DEFAULT_VALUE("true")]
+    Boolean CanUserSort { get; set; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    [MUX_DEFAULT_VALUE("winrt::SortDirection::None")]
+    MU_XC_NAMESPACE.SortDirection SortDirection { get; set; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    [MUX_DEFAULT_VALUE("false")]
+    Boolean IsReadOnly { get; set; };
+
+    static Microsoft.UI.Xaml.DependencyProperty HeaderProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty WidthProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty MinWidthProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty MaxWidthProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty ActualWidthProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty CanUserResizeProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty CanUserSortProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty SortDirectionProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty IsReadOnlyProperty { get; };
+}
+
+[MUX_PREVIEW]
+[webhosthidden]
+unsealed runtimeclass DataGridBoundColumn : MU_XC_NAMESPACE.DataGridColumn
+{
+    protected DataGridBoundColumn();
+
+    Microsoft.UI.Xaml.Data.BindingBase Binding { get; set; };
+}
+
+[MUX_PREVIEW]
+[webhosthidden]
+unsealed runtimeclass DataGridTextColumn : MU_XC_NAMESPACE.DataGridBoundColumn
+{
+    DataGridTextColumn();
+}
+
+[MUX_PREVIEW]
+[webhosthidden]
+unsealed runtimeclass DataGridCheckBoxColumn : MU_XC_NAMESPACE.DataGridBoundColumn
+{
+    DataGridCheckBoxColumn();
+}
+
+[MUX_PREVIEW]
+[webhosthidden]
+runtimeclass DataGridCellInfo
+{
+    DataGridCellInfo(Object item, MU_XC_NAMESPACE.DataGridColumn column);
+
+    Object Item { get; };
+    MU_XC_NAMESPACE.DataGridColumn Column { get; };
+}
+
+[MUX_PREVIEW]
+[webhosthidden]
+runtimeclass DataGridSelectionChangedEventArgs
+{
+    Windows.Foundation.Collections.IVectorView<Object> AddedItems { get; };
+    Windows.Foundation.Collections.IVectorView<Object> RemovedItems { get; };
+    Windows.Foundation.Collections.IVectorView<MU_XC_NAMESPACE.DataGridCellInfo> AddedCells { get; };
+    Windows.Foundation.Collections.IVectorView<MU_XC_NAMESPACE.DataGridCellInfo> RemovedCells { get; };
+}
+
+[MUX_PREVIEW]
+[webhosthidden]
+runtimeclass DataGridSortingEventArgs
+{
+    MU_XC_NAMESPACE.DataGridColumn Column { get; };
+    MU_XC_NAMESPACE.SortDirection Direction { get; };
+    Boolean IsAdditive { get; };
+    Boolean Cancel { get; set; };
+    Boolean Handled { get; set; };
+}
+
+[MUX_PREVIEW]
+[webhosthidden]
+[contentproperty("Columns")]
+[MUX_PROPERTY_CHANGED_CALLBACK_METHODNAME("OnPropertyChanged")]
+unsealed runtimeclass DataGrid : Microsoft.UI.Xaml.Controls.Control
+{
+    DataGrid();
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    Object ItemsSource { get; set; };
+
+    Windows.Foundation.Collections.IVector<MU_XC_NAMESPACE.DataGridColumn> Columns { get; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    [MUX_DEFAULT_VALUE("false")]
+    Boolean AutoGenerateColumns { get; set; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    [MUX_DEFAULT_VALUE("true")]
+    Boolean CanUserResizeColumns { get; set; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    [MUX_DEFAULT_VALUE("true")]
+    Boolean CanUserSortColumns { get; set; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    [MUX_DEFAULT_VALUE("0")]
+    Int32 FrozenColumnCount { get; set; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    [MUX_DEFAULT_VALUE("winrt::DataGridSelectionMode::Extended")]
+    MU_XC_NAMESPACE.DataGridSelectionMode SelectionMode { get; set; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    [MUX_DEFAULT_VALUE("winrt::DataGridSelectionUnit::FullRow")]
+    MU_XC_NAMESPACE.DataGridSelectionUnit SelectionUnit { get; set; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    Object SelectedItem { get; set; };
+
+    Windows.Foundation.Collections.IVector<Object> SelectedItems { get; };
+
+    Windows.Foundation.Collections.IVector<MU_XC_NAMESPACE.DataGridCellInfo> SelectedCells { get; };
+
+    [MUX_PROPERTY_CHANGED_CALLBACK(TRUE)]
+    [MUX_DEFAULT_VALUE("true")]
+    Boolean IsReadOnly { get; set; };
+
+    void SelectAll();
+
+    Boolean BeginEdit();
+    Boolean CommitEdit();
+    Boolean CancelEdit();
+
+    event Windows.Foundation.TypedEventHandler<MU_XC_NAMESPACE.DataGrid, MU_XC_NAMESPACE.DataGridSelectionChangedEventArgs> SelectionChanged;
+    event Windows.Foundation.TypedEventHandler<MU_XC_NAMESPACE.DataGrid, MU_XC_NAMESPACE.DataGridSortingEventArgs> Sorting;
+
+    static Microsoft.UI.Xaml.DependencyProperty ItemsSourceProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty AutoGenerateColumnsProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty CanUserResizeColumnsProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty CanUserSortColumnsProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty FrozenColumnCountProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty SelectionModeProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty SelectionUnitProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty SelectedItemProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty IsReadOnlyProperty { get; };
+}
+
+}

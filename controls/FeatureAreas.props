@@ -57,6 +57,10 @@
     <FeatureScrollPresenterEnabled>productOnly</FeatureScrollPresenterEnabled>
     <FeatureScrollViewEnabled>productOnly</FeatureScrollViewEnabled>
   </PropertyGroup>
+  <!-- Dependencies for DataGrid (Tabular binary; the default template hosts an ItemsRepeater) -->
+  <PropertyGroup Condition="Exists('InnerLoopAreas.props') And $(SolutionName) == 'MUXControlsInnerLoop' And $(FeatureDataGridEnabled) == 'true'">
+    <FeatureRepeaterEnabled>productOnly</FeatureRepeaterEnabled>
+  </PropertyGroup>
   <!-- Dependencies for DropDownButton -->
   <PropertyGroup Condition="Exists('InnerLoopAreas.props') And $(SolutionName) == 'MUXControlsInnerLoop' And $(FeatureDropDownButtonEnabled) == 'true'">
     <!-- We need the MyControl type from SplitButton test -->
@@ -260,6 +264,7 @@
     <FeatureSwipeControlEnabled>true</FeatureSwipeControlEnabled>
     <FeatureTabViewEnabled>true</FeatureTabViewEnabled>
     <FeatureTableViewEnabled>true</FeatureTableViewEnabled>
+    <FeatureDataGridEnabled>true</FeatureDataGridEnabled>
     <FeatureTeachingTipEnabled>true</FeatureTeachingTipEnabled>
     <FeatureTreeViewEnabled>true</FeatureTreeViewEnabled>
     <FeatureTwoPaneViewEnabled>true</FeatureTwoPaneViewEnabled>

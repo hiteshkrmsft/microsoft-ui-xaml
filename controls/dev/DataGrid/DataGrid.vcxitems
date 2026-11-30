@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Globals">
+    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+    <HasSharedItems>true</HasSharedItems>
+    <ItemsProjectGuid>{5D3B9E47-2C81-4F6A-9B0E-7A41C2D8E6F3}</ItemsProjectGuid>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories);$(MSBuildThisFileDirectory)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);DATAGRID_INCLUDED</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ProjectCapability Include="SourceItemsFromImports" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Build-generated (CustomTasks.DependencyPropertyCodeGen); never hand-edited. Each <Class>.properties.cpp
+         is compiled through the #include in the matching <Class>.cpp. -->
+    <ClInclude Include="$(MSBuildThisFileDirectory)..\Generated\DataGrid.properties.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)..\Generated\DataGridColumn.properties.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DataGrid.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DataGridColumn.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DataGridBoundColumn.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DataGridTextColumn.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DataGridCheckBoxColumn.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DataGridCellInfo.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DataGridSelectionChangedEventArgs.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DataGridSortingEventArgs.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DataGridAutomationPeer.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGrid.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGridColumn.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGridBoundColumn.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGridTextColumn.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGridCheckBoxColumn.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGridCellInfo.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGridSelectionChangedEventArgs.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGridSortingEventArgs.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGridAutomationPeer.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The 'en-us' literal is rewritten to '**' by ExpandEnUSPRIResourceToWildcards in
+         Microsoft.UI.Xaml.Common.targets, which is how the other locales get picked up. -->
+    <PRIResource Include="$(MSBuildThisFileDirectory)Strings\en-us\Resources.resw" />
+  </ItemGroup>
+  <ItemGroup>
+    <Page Include="$(MSBuildThisFileDirectory)DataGrid.xaml">
+      <Type>DefaultStyle</Type>
+    </Page>
+    <Page Include="$(MSBuildThisFileDirectory)DataGrid_themeresources.xaml">
+      <Type>ThemeResources</Type>
+    </Page>
+  </ItemGroup>
+  <ItemGroup>
+    <Midl Include="$(MSBuildThisFileDirectory)DataGrid.idl" />
+    <Midl Include="$(MSBuildThisFileDirectory)DataGridAutomationPeer.idl" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,85 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Every DataGrid* key exists in Default, Light and HighContrast (05-lld.md "Resource keys").
+         Light uses the same sources as Default. -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <StaticResource x:Key="DataGridBackground" ResourceKey="CardBackgroundFillColorDefaultBrush" />
+            <StaticResource x:Key="DataGridBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
+            <StaticResource x:Key="DataGridGridLinesBrush" ResourceKey="DividerStrokeColorDefaultBrush" />
+            <StaticResource x:Key="DataGridFrozenEdgeDividerBrush" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderBackground" ResourceKey="SubtleFillColorTransparentBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderForeground" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
+            <StaticResource x:Key="DataGridRowBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
+            <StaticResource x:Key="DataGridRowBorderBrushPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
+            <StaticResource x:Key="DataGridRowBackgroundSelected" ResourceKey="SubtleFillColorSecondaryBrush" />
+            <StaticResource x:Key="DataGridRowBorderBrushSelected" ResourceKey="SubtleFillColorTransparentBrush" />
+            <StaticResource x:Key="DataGridSelectionIndicatorBrush" ResourceKey="AccentFillColorDefaultBrush" />
+            <StaticResource x:Key="DataGridCellBackgroundSelected" ResourceKey="SubtleFillColorSecondaryBrush" />
+            <StaticResource x:Key="DataGridCellBorderBrushSelected" ResourceKey="AccentFillColorDefaultBrush" />
+            <StaticResource x:Key="DataGridCellForeground" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="DataGridCellForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
+            <StaticResource x:Key="DataGridCheckGlyphBackgroundChecked" ResourceKey="AccentFillColorDefaultBrush" />
+            <StaticResource x:Key="DataGridCheckGlyphForegroundChecked" ResourceKey="TextOnAccentFillColorPrimaryBrush" />
+            <StaticResource x:Key="DataGridCheckGlyphBackgroundUnchecked" ResourceKey="ControlAltFillColorSecondaryBrush" />
+            <StaticResource x:Key="DataGridCheckGlyphBorderUnchecked" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <StaticResource x:Key="DataGridBackground" ResourceKey="CardBackgroundFillColorDefaultBrush" />
+            <StaticResource x:Key="DataGridBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
+            <StaticResource x:Key="DataGridGridLinesBrush" ResourceKey="DividerStrokeColorDefaultBrush" />
+            <StaticResource x:Key="DataGridFrozenEdgeDividerBrush" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderBackground" ResourceKey="SubtleFillColorTransparentBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderBackgroundPressed" ResourceKey="SubtleFillColorTertiaryBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderForeground" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderForegroundPointerOver" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
+            <StaticResource x:Key="DataGridRowBackgroundPointerOver" ResourceKey="SubtleFillColorSecondaryBrush" />
+            <StaticResource x:Key="DataGridRowBorderBrushPointerOver" ResourceKey="SubtleFillColorTransparentBrush" />
+            <StaticResource x:Key="DataGridRowBackgroundSelected" ResourceKey="SubtleFillColorSecondaryBrush" />
+            <StaticResource x:Key="DataGridRowBorderBrushSelected" ResourceKey="SubtleFillColorTransparentBrush" />
+            <StaticResource x:Key="DataGridSelectionIndicatorBrush" ResourceKey="AccentFillColorDefaultBrush" />
+            <StaticResource x:Key="DataGridCellBackgroundSelected" ResourceKey="SubtleFillColorSecondaryBrush" />
+            <StaticResource x:Key="DataGridCellBorderBrushSelected" ResourceKey="AccentFillColorDefaultBrush" />
+            <StaticResource x:Key="DataGridCellForeground" ResourceKey="TextFillColorPrimaryBrush" />
+            <StaticResource x:Key="DataGridCellForegroundDisabled" ResourceKey="TextFillColorDisabledBrush" />
+            <StaticResource x:Key="DataGridCheckGlyphBackgroundChecked" ResourceKey="AccentFillColorDefaultBrush" />
+            <StaticResource x:Key="DataGridCheckGlyphForegroundChecked" ResourceKey="TextOnAccentFillColorPrimaryBrush" />
+            <StaticResource x:Key="DataGridCheckGlyphBackgroundUnchecked" ResourceKey="ControlAltFillColorSecondaryBrush" />
+            <StaticResource x:Key="DataGridCheckGlyphBorderUnchecked" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+            <StaticResource x:Key="DataGridBackground" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="DataGridBorderBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="DataGridGridLinesBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="DataGridFrozenEdgeDividerBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderBackground" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderBackgroundPointerOver" ResourceKey="SystemColorHighlightColorBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderBackgroundPressed" ResourceKey="SystemColorHighlightColorBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderForeground" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderForegroundPointerOver" ResourceKey="SystemColorHighlightTextColorBrush" />
+            <StaticResource x:Key="DataGridColumnHeaderForegroundDisabled" ResourceKey="SystemColorGrayTextColorBrush" />
+            <StaticResource x:Key="DataGridRowBackgroundPointerOver" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="DataGridRowBorderBrushPointerOver" ResourceKey="SystemColorHighlightColorBrush" />
+            <StaticResource x:Key="DataGridRowBackgroundSelected" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="DataGridRowBorderBrushSelected" ResourceKey="SystemColorHighlightColorBrush" />
+            <StaticResource x:Key="DataGridSelectionIndicatorBrush" ResourceKey="SystemColorHighlightColorBrush" />
+            <StaticResource x:Key="DataGridCellBackgroundSelected" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="DataGridCellBorderBrushSelected" ResourceKey="SystemColorHighlightColorBrush" />
+            <StaticResource x:Key="DataGridCellForeground" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="DataGridCellForegroundDisabled" ResourceKey="SystemColorGrayTextColorBrush" />
+            <StaticResource x:Key="DataGridCheckGlyphBackgroundChecked" ResourceKey="SystemColorHighlightColorBrush" />
+            <StaticResource x:Key="DataGridCheckGlyphForegroundChecked" ResourceKey="SystemColorHighlightTextColorBrush" />
+            <StaticResource x:Key="DataGridCheckGlyphBackgroundUnchecked" ResourceKey="SystemColorWindowColorBrush" />
+            <StaticResource x:Key="DataGridCheckGlyphBorderUnchecked" ResourceKey="SystemColorWindowTextColorBrush" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

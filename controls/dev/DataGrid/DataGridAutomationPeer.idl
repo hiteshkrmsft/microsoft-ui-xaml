@@ -1,0 +1,17 @@
+namespace MU_XC_NAMESPACE
+{
+
+[MUX_PREVIEW]
+[webhosthidden]
+unsealed runtimeclass DataGridAutomationPeer
+    : Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer,
+      Microsoft.UI.Xaml.Automation.Provider.IGridProvider,
+      Microsoft.UI.Xaml.Automation.Provider.ITableProvider,
+      Microsoft.UI.Xaml.Automation.Provider.ISelectionProvider,
+      Microsoft.UI.Xaml.Automation.Provider.IScrollProvider,
+      Microsoft.UI.Xaml.Automation.Provider.IItemContainerProvider
+{
+    DataGridAutomationPeer(MU_XC_NAMESPACE.DataGrid owner);
+}
+
+}

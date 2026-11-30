@@ -2,8 +2,8 @@
 <!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
 <!--
   Imports for the parallel Microsoft.UI.Xaml.Controls.Tabular.dll ("TabularControls"):
-  the TableView control plus the shared helper infra it requires. TableView is hosted only
-  in the Tabular winmd, so the Tabular DLL can reference the MUXC winmd for ItemsRepeater /
+  the TableView and DataGrid controls plus the shared helper infra they require. Both controls are
+  hosted only in the Tabular winmd, so the Tabular DLL can reference the MUXC winmd for ItemsRepeater /
   ScrollView / ScrollPresenter without duplicate-type collisions.
   See docs/design-notes/TabularControls/TableView-dev-spec.md.
 -->
@@ -39,6 +39,8 @@
     <Import Project="$(MSBuildThisFileDirectory)dev\SortIndicator\SortIndicator.vcxitems" Label="Shared" />
     <!-- TableView control (hosted only in the Tabular binary) -->
     <Import Project="$(MSBuildThisFileDirectory)dev\TableView\TableView.vcxitems" Label="Shared" Condition="$(FeatureTableViewEnabled) == 'true' Or $(FeatureTableViewEnabled) == 'productOnly'" />
+    <!-- DataGrid control (hosted only in the Tabular binary; uses SortDirection from TabularShaping) -->
+    <Import Project="$(MSBuildThisFileDirectory)dev\DataGrid\DataGrid.vcxitems" Label="Shared" Condition="$(FeatureDataGridEnabled) == 'true' Or $(FeatureDataGridEnabled) == 'productOnly'" />
   </ImportGroup>
   <!--
     GridCoordinateHelper: an internal C++ helper (used only by TableView's row keyboard
