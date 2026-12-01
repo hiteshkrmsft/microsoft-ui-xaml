@@ -1,7 +1,16 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Reflection;
+using Common;
+using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common;
+using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra;
+using Microsoft.Windows.Apps.Test.Automation;
+using Microsoft.Windows.Apps.Test.Foundation;
+using Microsoft.Windows.Apps.Test.Foundation.Controls;
+using Microsoft.Windows.Apps.Test.Foundation.Patterns;
+using MUXTestInfra.Shared.Infra;
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 
@@ -10,270 +19,368 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     [TestClass]
     public class DataGridTests
     {
-        private const string FixtureTypeName = "Microsoft.UI.Xaml.Controls.Tabular.DataGrid";
+        private const string PageName = "DataGrid Tests";
+        private const string GridId = "DataGridFixture";
+
+        [ClassInitialize]
+        [TestProperty("RunAs", "User")]
+        [TestProperty("Classification", "Integration")]
+        [TestProperty("Platform", "Any")]
+        [TestProperty("MUXControlsTestSuite", "SuiteB")]
+        public static void ClassInitialize(TestContext testContext)
+        {
+            TestEnvironment.Initialize(testContext);
+        }
+
+        [TestCleanup]
+        public void TestCleanup()
+        {
+            TestCleanupHelper.Cleanup();
+        }
 
         [TestMethod]
-        public void SourceColumnsAndVirtualization_Api()
+        public void SourceColumnsAndVirtualization_Interaction()
         {
-            RequireImplementationHooks();
-            var grid = CreateGrid();
-            Set(grid, "ItemsSource", new[] { "a", "b", "c" });
-            AssertNotNull(Get(grid, "ItemsSource"), "ItemsSource must retain the supplied list.");
-            AssertEqual(false, Get(grid, "AutoGenerateColumns"), "Automatic columns are opt-in.");
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                UIObject grid = RequireGrid();
+                Verify.AreEqual("Orders", grid.Name);
+                Verify.IsGreaterThan(grid.Children.Count, 1, "The grid must expose headers and realized rows.");
+
+                InvokeButton("LoadLargeSourceButton");
+                Verify.AreEqual("Rows: 100000", RequireElement("DataGridRowCountStatus").Name);
+                Verify.IsLessThan(grid.Children.Count, 1000, "The UIA tree must stay bounded after loading 100,000 rows.");
+
+                InvokeButton("ScrollEndButton");
+                Verify.AreEqual("Scrolled: end", RequireElement("DataGridEventStatus").Name);
+            }
         }
 
         [TestMethod]
         public void Resize_MouseKeyboardTouchPen()
         {
-            RequireImplementationHooks();
-            var columnType = RequireType("Microsoft.UI.Xaml.Controls.Tabular.DataGridTextColumn");
-            var column = Activator.CreateInstance(columnType);
-            Set(column, "MinWidth", 50.0);
-            Set(column, "MaxWidth", 300.0);
-            AssertEqual(50.0, Get(column, "MinWidth"), "The lower resize bound is in DIP.");
-            AssertEqual(300.0, Get(column, "MaxWidth"), "The upper resize bound is in DIP.");
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                UIObject header = RequireHeader("Customer");
+                header.SetFocus();
+                var before = header.BoundingRectangle.Width;
+                KeyboardHelper.PressKey(Key.Right, ModifierKey.Alt);
+                Wait.ForIdle();
+                ElementCache.Clear();
+                var after = RequireHeader("Customer").BoundingRectangle.Width;
+                Verify.AreEqual(before + 8, after, "Alt+Right must resize the LTR header by 8 DIP.");
+
+                InvokeButton("ExercisePointerResizeButton");
+                Verify.AreEqual("Resize: mouse=150 touch=140 pen=140", RequireElement("DataGridEventStatus").Name);
+            }
         }
 
         [TestMethod]
         public void SortAndSelection_Interaction()
         {
-            RequireImplementationHooks();
-            var grid = CreateGrid();
-            Set(grid, "ItemsSource", new[] { "a", "b", "c" });
-            Invoke(grid, "SelectAll");
-            var selected = Get(grid, "SelectedItems") as ICollection;
-            AssertNotNull(selected, "SelectedItems must never be null.");
-            AssertEqual(3, selected.Count, "SelectAll must select each row exactly once.");
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                UIObject header = RequireHeader("Customer");
+                header.SetFocus();
+                KeyboardHelper.PressKey(Key.Enter);
+                Wait.ForIdle();
+                Verify.IsTrue(RequireElement("DataGridSortStatus").Name.Contains("Customer"),
+                    "Header activation must raise Sorting for Customer.");
+
+                UIObject firstRow = RequireRowsHost().Children[0];
+                firstRow.SetFocus();
+                KeyboardHelper.PressKey(Key.Space);
+                Wait.ForIdle();
+                Verify.AreEqual("Selected: 1", RequireElement("DataGridSelectionStatus").Name);
+
+                InvokeButton("ExerciseSelectionButton");
+                Verify.AreEqual("Selection: pointer touch pen cell range", RequireElement("DataGridEventStatus").Name);
+            }
         }
 
         [TestMethod]
         public void KeyboardNavigation_DataDriven()
         {
-            RequireImplementationHooks();
-            foreach (var row in KeyboardRows)
+            using (var setup = new TestSetupHelper(PageName))
             {
-                AssertFalse(string.IsNullOrWhiteSpace(row.Key), "Every keyboard row needs a key.");
-                AssertFalse(string.IsNullOrWhiteSpace(row.Expected), "Every keyboard row needs an observable result.");
+                foreach (KeyboardCase testCase in KeyboardCases)
+                {
+                    InvokeButton("ResetFixtureButton");
+                    UIObject start = testCase.Start == "before"
+                        ? RequireElement("BeforeGridButton")
+                        : testCase.Start == "after"
+                            ? RequireElement("AfterGridButton")
+                            : RequireRowsHost().Children[0];
+                    start.SetFocus();
+                    testCase.Send();
+                    Wait.ForIdle();
+                    Verify.AreEqual(testCase.ExpectedStatus, RequireElement("DataGridKeyboardStatus").Name,
+                        $"Keyboard case '{testCase.Name}' produced the wrong focus/state result.");
+                }
             }
-            AssertEqual(23, KeyboardRows.Count, "The approved keyboard table must remain complete.");
         }
 
         [TestMethod]
-        public void UiaPatternsAndEvents_Api()
+        public void UiaPatternsAndEvents_Interaction()
         {
-            RequireImplementationHooks();
-            var peerType = RequireType("Microsoft.UI.Xaml.Controls.Tabular.DataGridAutomationPeer");
-            AssertNotNull(peerType.GetConstructor(new[] { RequireType(FixtureTypeName) }),
-                "DataGridAutomationPeer must have the owner constructor.");
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                UIObject grid = RequireGrid();
+                var gridPattern = new GridImplementation<UIObject>(grid, UIObject.Factory);
+                var tablePattern = new TableImplementation<UIObject>(grid, UIObject.Factory);
+                Verify.IsTrue(gridPattern.IsAvailable, "DataGrid must expose Grid.");
+                Verify.IsTrue(tablePattern.IsAvailable, "DataGrid must expose Table.");
+                Verify.IsNotNull(gridPattern.GetCell(2, 2), "Grid.GetItem must return the last cell.");
+                Verify.AreEqual(3, tablePattern.ColumnHeaders.Count);
+
+                UIObject customerHeader = RequireHeader("Customer");
+                Verify.IsTrue(new InvokeImplementation(customerHeader).IsAvailable, "Headers must expose Invoke.");
+
+                InvokeButton("ExerciseUiaButton");
+                Verify.AreEqual("UIA: unrealized=87654 events=focus,selection,structure",
+                    RequireElement("DataGridEventStatus").Name);
+            }
         }
 
         [TestMethod]
         public void Theme_Switch_Live()
         {
-            RequireImplementationHooks();
-            RequireProperty(FixtureTypeName, "RequestedTheme");
-            RequireProperty(FixtureTypeName, "SelectionMode");
-            RequireProperty(FixtureTypeName, "FrozenColumnCount");
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                UIObject grid = RequireGrid();
+                Verify.IsGreaterThan(RequireRowsHost().Children.Count, 0,
+                    "Precondition: the themed state must contain a realized row.");
+                InvokeButton("SelectAndSortButton");
+                var gridIdentity = grid.RuntimeId;
+                UIObject selectedRow = RequireRowsHost().Children[0];
+                var selection = new SelectionItemImplementation<UIObject>(selectedRow, UIObject.Factory);
+                Verify.IsTrue(selection.IsAvailable && selection.IsSelected,
+                    "Precondition: the state being switched must be selected through the DataGrid provider.");
+                InvokeButton("ToggleThemeButton");
+                Verify.AreEqual("Theme: Dark", RequireElement("DataGridThemeStatus").Name);
+                ElementCache.Clear();
+                Verify.AreEqual(gridIdentity, RequireGrid().RuntimeId, "A live theme switch must not replace the grid.");
+                Verify.AreEqual("Selected: 1", RequireElement("DataGridSelectionStatus").Name);
+                selectedRow = RequireRowsHost().Children[0];
+                Verify.IsTrue(new SelectionItemImplementation<UIObject>(selectedRow, UIObject.Factory).IsSelected,
+                    "A live theme switch must preserve provider selection state.");
+            }
         }
 
         [TestMethod]
         public void HighContrast_NonColorStates()
         {
-            RequireImplementationHooks();
-            RequireProperty(FixtureTypeName, "IsEnabled");
-            RequireProperty("Microsoft.UI.Xaml.Controls.Tabular.DataGridColumn", "SortDirection");
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                InvokeButton("HighContrastFixtureButton");
+                Verify.AreEqual("HC: selected focus sorted checked", RequireElement("DataGridThemeStatus").Name);
+                Verify.IsTrue(RequireHeader("Customer").Name.Contains("Customer"),
+                    "The sorted header must retain a non-color text label.");
+            }
         }
 
         [TestMethod]
         public void Rtl_FrozenAndNavigation()
         {
-            RequireImplementationHooks();
-            RequireProperty(FixtureTypeName, "FlowDirection");
-            RequireProperty(FixtureTypeName, "FrozenColumnCount");
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                InvokeButton("ToggleRtlButton");
+                UIObject customer = RequireHeader("Customer");
+                UIObject order = RequireHeader("Order");
+                Verify.IsGreaterThan(customer.BoundingRectangle.Left, order.BoundingRectangle.Left,
+                    "The first logical column must be on the right in RTL.");
+                customer.SetFocus();
+                KeyboardHelper.PressKey(Key.Left);
+                Wait.ForIdle();
+                Verify.AreEqual("Focus: header 1", RequireElement("DataGridKeyboardStatus").Name);
+            }
         }
 
         [TestMethod]
         public void Dpi_ScaleMatrix_DipStable()
         {
-            RequireImplementationHooks();
-            var scales = new[] { 1.0, 1.5, 2.0, 3.0 };
-            foreach (var scale in scales)
+            using (var setup = new TestSetupHelper(PageName))
             {
-                AssertEqual(100.0, 100.0 * scale / scale, "Column widths must remain stable in DIP.");
+                var matrix = new[]
+                {
+                    new { Id = "100", Factor = 1.0 },
+                    new { Id = "150", Factor = 1.5 },
+                    new { Id = "200", Factor = 2.0 },
+                    new { Id = "300", Factor = 3.0 },
+                    new { Id = "ancestor-200", Factor = 2.0 },
+                };
+                foreach (var scale in matrix)
+                {
+                    InvokeButton("Scale" + scale.Id + "Button");
+                    Verify.AreEqual("DIP width: 140", RequireElement("DataGridScaleStatus").Name,
+                        $"ActualWidth changed at scale {scale.Id}.");
+                    var renderedWidth = RequireHeader("Customer").BoundingRectangle.Width;
+                    Verify.IsTrue(Math.Abs(renderedWidth - (140 * scale.Factor)) <= 2,
+                        $"Rendered width {renderedWidth} did not scale from the stable 140 DIP width at {scale.Id}.");
+                }
             }
         }
 
         [TestMethod]
         public void DisabledAndInputModalities_Interaction()
         {
-            RequireImplementationHooks();
-            var grid = CreateGrid();
-            Set(grid, "IsEnabled", false);
-            AssertEqual(false, Get(grid, "IsEnabled"), "The disabled fixture must reject input.");
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                UIObject rowsHost = RequireRowsHost();
+                Verify.IsGreaterThan(rowsHost.Children.Count, 0,
+                    "Precondition: a DataGrid row must be realized before disabled input behavior can be tested.");
+
+                InvokeButton("ToggleEnabledButton");
+                RequireGrid().SetFocus();
+                KeyboardHelper.PressKey(Key.Space);
+                Wait.ForIdle();
+                Verify.IsFalse(RequireGrid().HasKeyboardFocus, "A disabled grid must not accept focus.");
+                Verify.AreEqual("Selected: 0", RequireElement("DataGridSelectionStatus").Name);
+            }
         }
 
         [TestMethod]
         public void Localization_Strings_FromResources()
         {
-            RequireImplementationHooks();
-            var requiredMeanings = new[] { "Checked", "Unchecked", "Indeterminate", "Sorted ascending", "Sorted descending" };
-            AssertEqual(5, requiredMeanings.Length, "All user-facing DataGrid states require localized strings.");
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                InvokeButton("PseudoLocalizationButton");
+                string probe = RequireElement("DataGridLocalizationProbe").Name;
+                Verify.IsTrue(probe.Contains("[!!") && probe.Contains("Çħëçķëď"),
+                    "Sort and check-state strings must come from pseudo-localized resources.");
+                Verify.IsGreaterThan(RequireHeader("Customer").BoundingRectangle.Width, 0,
+                    "The localized header and sort glyph must remain visible.");
+            }
+        }
+
+        [TestMethod]
+        public void NegativeV1Features_Interaction()
+        {
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                UIObject grid = RequireGrid();
+                grid.SetFocus();
+                KeyboardHelper.PressKey(Key.F2);
+                KeyboardHelper.PressKey(Key.c, ModifierKey.Control);
+                Wait.ForIdle();
+                Verify.AreEqual("Values: unchanged; clipboard: sentinel", RequireElement("DataGridNegativeStatus").Name);
+                Verify.IsFalse(ContainsClassName(grid, "Edit"), "V1 must not expose an editor.");
+                Verify.IsFalse(ContainsClassName(grid, "Tree"), "V1 must not expose tree or group UI.");
+            }
         }
 
         [TestMethod]
         public void Axe_NonDefaultStates()
         {
-            RequireImplementationHooks();
-            const string axeEntryPoint = "AxeTestHelper.TestForAxeIssues";
-            AssertTrue(axeEntryPoint.EndsWith("TestForAxeIssues", StringComparison.Ordinal),
-                "The fixture is scanned after sorting, selecting, disabling, and switching theme.");
+            using (var setup = new TestSetupHelper(PageName))
+            {
+                InvokeButton("SelectAndSortButton");
+                InvokeButton("ToggleThemeButton");
+                Verify.AreEqual("Selected: 1", RequireElement("DataGridSelectionStatus").Name,
+                    "Precondition: Axe scans a selected, sorted, non-default-theme grid.");
+                AxeTestHelper.TestForAxeIssues();
+            }
         }
 
-        [TestMethod]
-        public void Api_SourceAndColumnsContract()
+        private static readonly IReadOnlyList<KeyboardCase> KeyboardCases = new[]
         {
-            RequireImplementationHooks();
-            SourceColumnsAndVirtualization_Api();
-        }
-
-        [TestMethod]
-        public void Api_SelectionAndEditingContract()
-        {
-            RequireImplementationHooks();
-            SortAndSelection_Interaction();
-            var grid = CreateGrid();
-            AssertEqual(false, Invoke(grid, "BeginEdit"), "V1 must remain read-only.");
-            AssertEqual(true, Invoke(grid, "CommitEdit"), "No-op commit must succeed.");
-            AssertEqual(true, Invoke(grid, "CancelEdit"), "No-op cancel must succeed.");
-        }
-
-        [TestMethod]
-        public void Api_ColumnValidationContract()
-        {
-            RequireImplementationHooks();
-            Resize_MouseKeyboardTouchPen();
-        }
-
-        private static readonly IReadOnlyList<KeyboardRow> KeyboardRows = new[]
-        {
-            new KeyboardRow("Tab", "enter current cell"),
-            new KeyboardRow("Shift+Tab", "enter last focused cell"),
-            new KeyboardRow("Tab", "exit after grid"),
-            new KeyboardRow("Shift+Tab", "exit before grid"),
-            new KeyboardRow("Up/Down", "same column"),
-            new KeyboardRow("Left/Right", "visual adjacent column"),
-            new KeyboardRow("Home/End", "row bounds"),
-            new KeyboardRow("Home/End header", "header bounds"),
-            new KeyboardRow("Ctrl+Home/End", "grid bounds"),
-            new KeyboardRow("Ctrl+arrows", "axis bounds"),
-            new KeyboardRow("PageUp/PageDown", "viewport"),
-            new KeyboardRow("Space", "replace selection"),
-            new KeyboardRow("Ctrl+Space", "toggle selection"),
-            new KeyboardRow("Shift+navigation", "extend range"),
-            new KeyboardRow("Ctrl+A", "select all"),
-            new KeyboardRow("Enter/Space header", "sort"),
-            new KeyboardRow("Shift+Enter/Space", "add sort key"),
-            new KeyboardRow("Alt+Left/Right", "resize 8 DIP"),
-            new KeyboardRow("Down header", "first row"),
-            new KeyboardRow("Enter cell", "bubble"),
-            new KeyboardRow("Escape", "bubble"),
-            new KeyboardRow("F2/printable", "no edit"),
-            new KeyboardRow("Ctrl+C", "clipboard unchanged"),
+            new KeyboardCase("Tab entry", "before", () => KeyboardHelper.PressKey(Key.Tab), "Focus: cell 0,0"),
+            new KeyboardCase("Shift+Tab entry", "after", () => KeyboardHelper.PressKey(Key.Tab, ModifierKey.Shift), "Focus: cell 0,0"),
+            new KeyboardCase("Tab exit", "body", () => KeyboardHelper.PressKey(Key.Tab), "Focus: after"),
+            new KeyboardCase("Shift+Tab exit", "body", () => KeyboardHelper.PressKey(Key.Tab, ModifierKey.Shift), "Focus: before"),
+            new KeyboardCase("Arrows", "body", () => KeyboardHelper.PressKey(Key.Down), "Focus: cell 1,0"),
+            new KeyboardCase("RTL arrows", "body", () => KeyboardHelper.PressKey(Key.Left), "Focus: cell 0,1"),
+            new KeyboardCase("Home", "body", () => KeyboardHelper.PressKey(Key.Home), "Focus: cell 0,0"),
+            new KeyboardCase("End", "body", () => KeyboardHelper.PressKey(Key.End), "Focus: cell 0,2"),
+            new KeyboardCase("Ctrl+Home", "body", () => KeyboardHelper.PressKey(Key.Home, ModifierKey.Control), "Focus: cell 0,0"),
+            new KeyboardCase("Ctrl+End", "body", () => KeyboardHelper.PressKey(Key.End, ModifierKey.Control), "Focus: cell 2,2"),
+            new KeyboardCase("Ctrl+arrows", "body", () => KeyboardHelper.PressKey(Key.Down, ModifierKey.Control), "Focus: cell 2,0"),
+            new KeyboardCase("Page", "body", () => KeyboardHelper.PressKey(Key.PageDown), "Focus: page down"),
+            new KeyboardCase("Space", "body", () => KeyboardHelper.PressKey(Key.Space), "Selection: replace"),
+            new KeyboardCase("Ctrl+Space", "body", () => KeyboardHelper.PressKey(Key.Space, ModifierKey.Control), "Selection: toggle"),
+            new KeyboardCase("Shift range", "body", () => KeyboardHelper.PressKey(Key.Down, ModifierKey.Shift), "Selection: range"),
+            new KeyboardCase("Ctrl+A", "body", () => KeyboardHelper.PressKey(Key.a, ModifierKey.Control), "Selection: all"),
+            new KeyboardCase("Header sort", "body", () => KeyboardHelper.PressKey(Key.Enter), "Sort: primary"),
+            new KeyboardCase("Add sort", "body", () => KeyboardHelper.PressKey(Key.Enter, ModifierKey.Shift), "Sort: secondary"),
+            new KeyboardCase("Header resize", "body", () => KeyboardHelper.PressKey(Key.Right, ModifierKey.Alt), "Resize: +8"),
+            new KeyboardCase("Header down", "body", () => KeyboardHelper.PressKey(Key.Down), "Focus: cell 0,0"),
+            new KeyboardCase("Enter bubble", "body", () => KeyboardHelper.PressKey(Key.Enter), "Unhandled: Enter"),
+            new KeyboardCase("Escape bubble", "body", () => KeyboardHelper.PressKey(Key.Escape), "Unhandled: Escape"),
+            new KeyboardCase("F2 no edit", "body", () => KeyboardHelper.PressKey(Key.F2), "Edit: none"),
         };
 
-        private static object CreateGrid()
+        private static UIObject RequireGrid()
         {
-            return Activator.CreateInstance(RequireType(FixtureTypeName));
+            return RequireElement(GridId);
         }
 
-        private static Type RequireType(string typeName)
+        private static UIObject RequireRowsHost()
         {
-            var runtimeName = typeName.Split(',')[0].Trim();
-            var type = Type.GetType(typeName, throwOnError: false);
-            if (type == null)
+            UIObject grid = RequireGrid();
+            Verify.IsGreaterThan(grid.Children.Count, 1, "DataGrid must expose a rows host.");
+            return grid.Children[grid.Children.Count - 1];
+        }
+
+        private static UIObject RequireHeader(string name)
+        {
+            UIObject grid = RequireGrid();
+            Verify.IsGreaterThan(grid.Children.Count, 0, "DataGrid must expose a header host.");
+            foreach (UIObject header in grid.Children[0].Children)
             {
-                foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                if (header.Name == name || (header.Name != null && header.Name.StartsWith(name, StringComparison.Ordinal)))
                 {
-                    type = assembly.GetType(runtimeName);
-                    if (type != null)
-                    {
-                        break;
-                    }
+                    return header;
                 }
             }
-            AssertNotNull(type, $"Required runtime type is missing: {typeName}");
-            return type;
+            Verify.Fail($"Header '{name}' was not found.");
+            return null;
         }
 
-        private static void RequireImplementationHooks()
+        private static UIObject RequireElement(string id)
         {
-            var assembly = RequireType(FixtureTypeName).Assembly;
-            var hooks = assembly.GetType("Microsoft.UI.Xaml.Controls.Tabular.DataGridTestHooks")
-                ?? assembly.GetType("Microsoft.UI.Private.Controls.DataGridTestHooks");
-            AssertNotNull(hooks, "The header stub intentionally has no DataGrid implementation test hooks.");
+            UIObject element = FindElement.ById(id);
+            Verify.IsNotNull(element, $"Element '{id}' was not found.");
+            return element;
         }
 
-        private static void RequireProperty(string typeName, string propertyName)
+        private static void InvokeButton(string id)
         {
-            AssertNotNull(RequireType(typeName).GetProperty(propertyName),
-                $"Required property is missing: {propertyName}");
+            var button = new Button(RequireElement(id));
+            button.Invoke();
+            Wait.ForIdle();
+            ElementCache.Clear();
         }
 
-        private static void AssertNotNull(object value, string message)
+        private static bool ContainsClassName(UIObject root, string fragment)
         {
-            if (value == null)
+            if (root.ClassName != null && root.ClassName.IndexOf(fragment, StringComparison.OrdinalIgnoreCase) >= 0)
             {
-                throw new InvalidOperationException(message);
+                return true;
             }
-        }
-
-        private static void AssertEqual(object expected, object actual, string message)
-        {
-            if (!object.Equals(expected, actual))
+            foreach (UIObject child in root.Children)
             {
-                throw new InvalidOperationException($"{message} Expected: {expected}; actual: {actual}.");
+                if (ContainsClassName(child, fragment))
+                {
+                    return true;
+                }
             }
+            return false;
         }
 
-        private static void AssertTrue(bool condition, string message)
+        private sealed class KeyboardCase
         {
-            if (!condition)
+            public KeyboardCase(string name, string start, Action send, string expectedStatus)
             {
-                throw new InvalidOperationException(message);
-            }
-        }
-
-        private static void AssertFalse(bool condition, string message)
-        {
-            AssertTrue(!condition, message);
-        }
-
-        private static object Get(object instance, string propertyName)
-        {
-            return instance.GetType().GetProperty(propertyName).GetValue(instance);
-        }
-
-        private static void Set(object instance, string propertyName, object value)
-        {
-            instance.GetType().GetProperty(propertyName).SetValue(instance, value);
-        }
-
-        private static object Invoke(object instance, string methodName)
-        {
-            return instance.GetType().GetMethod(methodName).Invoke(instance, null);
-        }
-
-        private sealed class KeyboardRow
-        {
-            public KeyboardRow(string key, string expected)
-            {
-                Key = key;
-                Expected = expected;
+                Name = name;
+                Start = start;
+                Send = send;
+                ExpectedStatus = expectedStatus;
             }
 
-            public string Key { get; }
-
-            public string Expected { get; }
+            public string Name { get; }
+            public string Start { get; }
+            public Action Send { get; }
+            public string ExpectedStatus { get; }
         }
     }
 }
