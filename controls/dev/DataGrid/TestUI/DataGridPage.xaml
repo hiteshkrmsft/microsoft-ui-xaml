@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="MUXControlsTestApp.DataGridPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Padding="24" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="BeforeGridButton"
+                    AutomationProperties.AutomationId="BeforeGridButton"
+                    Content="Before grid" />
+            <Button x:Name="ToggleThemeButton"
+                    AutomationProperties.AutomationId="ToggleThemeButton"
+                    Content="Toggle theme"
+                    Click="ToggleThemeButton_Click" />
+            <Button x:Name="ToggleEnabledButton"
+                    AutomationProperties.AutomationId="ToggleEnabledButton"
+                    Content="Toggle enabled"
+                    Click="ToggleEnabledButton_Click" />
+        </StackPanel>
+
+        <ContentControl x:Name="FixtureHost"
+                        Grid.Row="1"
+                        AutomationProperties.AutomationId="DataGridFixtureHost"
+                        AutomationProperties.Name="Orders grid host" />
+
+        <Button x:Name="AfterGridButton"
+                Grid.Row="2"
+                AutomationProperties.AutomationId="AfterGridButton"
+                Content="After grid" />
+
+        <StackPanel Grid.Row="3">
+            <TextBlock x:Name="EventStatus"
+                       AutomationProperties.AutomationId="DataGridEventStatus"
+                       Text="Ready" />
+            <TextBlock x:Name="SelectionStatus"
+                       AutomationProperties.AutomationId="DataGridSelectionStatus"
+                       Text="Selected: 0" />
+            <TextBlock x:Name="SortStatus"
+                       AutomationProperties.AutomationId="DataGridSortStatus"
+                       Text="Sort: none" />
+            <TextBlock x:Name="ThemeStatus"
+                       AutomationProperties.AutomationId="DataGridThemeStatus"
+                       Text="Theme: Default" />
+            <TextBlock x:Name="LocalizationProbe"
+                       AutomationProperties.AutomationId="DataGridLocalizationProbe"
+                       Text="订单 - Κατάσταση - حالة" />
+        </StackPanel>
+    </Grid>
+</Page>
