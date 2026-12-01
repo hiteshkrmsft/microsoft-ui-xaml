@@ -32,8 +32,8 @@ winrt::IVector<winrt::AutomationPeer> DataGridAutomationPeer::GetChildrenCore()
     auto const grid = Owner().try_as<winrt::DataGrid>();
     auto const gridImpl = grid ? winrt::get_self<DataGrid>(grid) : nullptr;
     auto const headersPresenter = gridImpl ? gridImpl->ColumnHeadersPresenter() : nullptr;
-    auto const scrollViewer = gridImpl ? gridImpl->RowsScrollViewer() : nullptr;
-    if (!headersPresenter || !scrollViewer)
+    auto const rowsRepeater = gridImpl ? gridImpl->RowsRepeater() : nullptr;
+    if (!headersPresenter || !rowsRepeater)
     {
         return __super::GetChildrenCore();
     }
@@ -47,7 +47,8 @@ winrt::IVector<winrt::AutomationPeer> DataGridAutomationPeer::GetChildrenCore()
 
     auto children = winrt::single_threaded_vector<winrt::AutomationPeer>();
     children.Append(m_columnHeadersPeer.get());
-    if (auto const rowsPeer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(scrollViewer))
+    // The rows host is the repeater, not its ScrollViewer, so the host's children are the realized rows.
+    if (auto const rowsPeer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(rowsRepeater))
     {
         children.Append(rowsPeer);
     }

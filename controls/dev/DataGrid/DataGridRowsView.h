@@ -6,8 +6,9 @@
 #include "pch.h"
 #include "common.h"
 
-// Display-order projection of DataGrid.ItemsSource. Wraps the app source in one ItemsSourceView that
-// PART_RowsRepeater consumes directly, and counts source generations so queued work can detect a swap.
+// Display-order projection of DataGrid.ItemsSource. Wraps the app source in one ItemsSourceView and counts source
+// generations so queued work can detect a swap. Unsorted, PART_RowsRepeater consumes the source view directly;
+// sorted, it consumes a second view over the sort permutation, which changes with one Reset per sort.
 class DataGridRowsView
 {
 public:
@@ -16,14 +17,24 @@ public:
     void SetSource(winrt::IInspectable const& source);
     void BumpGeneration() noexcept { ++m_generation; }
 
+    // Rows in display order: the permutation when one is set, else the source.
     winrt::ItemsSourceView View() const;
+    // Rows in source order; Size and GetAt read this view.
+    winrt::ItemsSourceView SourceView() const;
     int32_t Size() const;
     winrt::IInspectable GetAt(int32_t index) const;
     uint32_t Generation() const noexcept { return m_generation; }
 
+    void SetPermutation(std::vector<winrt::IInspectable> const& items);
+    void ClearPermutation();
+    bool IsPermuted() const noexcept { return m_isPermuted; }
+
 private:
     tracker_ref<winrt::ItemsSourceView> m_view;
+    tracker_ref<winrt::IObservableVector<winrt::IInspectable>> m_permutedItems;
+    tracker_ref<winrt::ItemsSourceView> m_permutedView;
     uint32_t m_generation{ 0 };
+    bool m_isPermuted{ false };
 };
 
 // Element factory for PART_RowsRepeater. Rows are stock XAML elements until the private DataGridRow /

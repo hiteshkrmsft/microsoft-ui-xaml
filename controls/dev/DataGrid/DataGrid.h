@@ -11,6 +11,7 @@
 #include "DataGridColumnGenerator.h"
 #include "DataGridColumnLayout.h"
 #include "DataGridRowsView.h"
+#include "DataGridSortController.h"
 
 class DataGrid :
     public ReferenceTracker<DataGrid, winrt::implementation::DataGridT>,
@@ -51,10 +52,15 @@ public:
     DataGridColumnLayout const& ColumnLayout() const noexcept { return m_columnLayout; }
     winrt::Panel ColumnHeadersPresenter() const { return m_columnHeadersPresenter.get(); }
     winrt::ScrollViewer RowsScrollViewer() const { return m_scrollViewer.get(); }
+    winrt::ItemsRepeater RowsRepeater() const { return m_rowsRepeater.get(); }
 
     // Row realization for DataGridRowFactory.
     winrt::UIElement CreateRowElement();
     void SyncRowElement(winrt::UIElement const& rowElement);
+
+    // Sorting (DataGrid_Sorting.cpp), called by DataGridSortController.
+    void RaiseSorting(const winrt::DataGridSortingEventArgs& args);
+    void OnSortApplied();
 
 private:
     static constexpr std::wstring_view c_rootName{ L"PART_Root" };
@@ -63,9 +69,11 @@ private:
     static constexpr std::wstring_view c_scrollViewerName{ L"PART_ScrollViewer" };
     static constexpr std::wstring_view c_rowsRepeaterName{ L"PART_RowsRepeater" };
     static constexpr std::wstring_view c_frozenEdgeDividerName{ L"PART_FrozenEdgeDivider" };
+    // Optional resource in PART_Root.Resources (DataGrid.xaml).
+    static constexpr std::wstring_view c_columnHeaderStyleKey{ L"DataGridColumnHeaderStyle" };
+    static constexpr std::wstring_view c_rowStyleKey{ L"DataGridRowStyle" };
 
     static constexpr double c_rowMinHeight{ 32.0 };
-    static constexpr double c_headerMinHeight{ 32.0 };
     static constexpr double c_cellHorizontalPadding{ 12.0 };
     static constexpr double c_checkGlyphSize{ 16.0 };
 
@@ -108,6 +116,19 @@ private:
     void ApplyHorizontalOffset(double offset);
     void ApplyHorizontalOffsetToRow(const winrt::Grid& row);
     void MeasureAutoWidthCells(const winrt::UIElement& rowElement);
+    void UpdateRowsRepeaterSource();
+
+    // Header gestures: sort (DataGrid_Sorting.cpp) and keyboard resize (DataGridColumnHeader.cpp).
+    void OnColumnHeaderClick(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
+    void OnColumnHeaderKeyDown(const winrt::IInspectable& sender, const winrt::KeyRoutedEventArgs& args);
+    bool CanUserSortColumn(const winrt::DataGridColumn& column);
+    void RefreshColumnHeaderSortStates();
+    void RefreshColumnHeaderSortState(size_t columnIndex);
+    bool TryKeyboardResizeColumn(int32_t columnIndex, double delta);
+
+    // Row activation selects the row's item (DataGrid_Selection.cpp).
+    void OnRowClick(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
+    void SelectRowItem(const winrt::IInspectable& item, bool toggle);
 
     winrt::IObservableVector<winrt::DataGridColumn> m_columns{ winrt::single_threaded_observable_vector<winrt::DataGridColumn>() };
     winrt::IObservableVector<winrt::IInspectable> m_selectedItems{ winrt::single_threaded_observable_vector<winrt::IInspectable>() };
@@ -133,17 +154,26 @@ private:
     winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
     winrt::FrameworkElement::Unloaded_revoker m_unloadedRevoker{};
     winrt::Control::IsEnabledChanged_revoker m_isEnabledChangedRevoker{};
-    // RegisterPropertyChangedCallback(Header, Width, MinWidth, MaxWidth) per column; rebuilt on Columns changes.
+    // RegisterPropertyChangedCallback(Header, Width, MinWidth, MaxWidth, SortDirection, CanUserSort) per column;
+    // rebuilt on Columns changes.
     std::vector<PropertyChanged_revoker> m_columnPropertyRevokers;
+    // Per header; rebuilt with the headers.
+    std::vector<winrt::ButtonBase::Click_revoker> m_headerClickRevokers;
+    std::vector<winrt::UIElement::KeyDown_revoker> m_headerKeyDownRevokers;
+    // Per row element; rows are pooled by m_rowFactory, so this grows only with the realized + pooled rows.
+    std::vector<winrt::ButtonBase::Click_revoker> m_rowClickRevokers;
 
     // Code-built header and row visuals (stock elements until the private primitives exist).
     tracker_ref<winrt::StackPanel> m_frozenHeadersPanel{ this };
     tracker_ref<winrt::StackPanel> m_scrollingHeadersPanel{ this };
     std::vector<winrt::FrameworkElement> m_headerElements;
+    tracker_ref<winrt::Style> m_columnHeaderStyle{ this };
+    tracker_ref<winrt::Style> m_rowStyle{ this };
     tracker_ref<winrt::Microsoft::UI::Xaml::IElementFactory> m_rowFactory{ this };
     tracker_ref<winrt::IValueConverter> m_checkGlyphConverter{ this };
 
     DataGridRowsView m_rowsView{ this };
+    DataGridSortController m_sortController{ *this, m_rowsView };
     DataGridColumnLayout m_columnLayout;
     DataGridColumnGenerator m_columnGenerator;
     std::vector<winrt::DataGridColumn> m_generatedColumns;

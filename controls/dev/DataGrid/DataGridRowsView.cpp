@@ -15,6 +15,8 @@ namespace
 
 DataGridRowsView::DataGridRowsView(const ITrackerHandleManager* owner)
     : m_view(owner)
+    , m_permutedItems(owner)
+    , m_permutedView(owner)
 {
 }
 
@@ -32,11 +34,45 @@ void DataGridRowsView::SetSource(winrt::IInspectable const& source)
 
     m_view.set(view);
     ++m_generation;
+
+    // The permutation belongs to the old rows; the sort controller re-applies its keys to the new ones.
+    ClearPermutation();
 }
 
 winrt::ItemsSourceView DataGridRowsView::View() const
 {
+    return m_isPermuted ? m_permutedView.get() : m_view.get();
+}
+
+winrt::ItemsSourceView DataGridRowsView::SourceView() const
+{
     return m_view.get();
+}
+
+void DataGridRowsView::SetPermutation(std::vector<winrt::IInspectable> const& items)
+{
+    auto permutedItems = m_permutedItems.get();
+    if (!permutedItems)
+    {
+        permutedItems = winrt::single_threaded_observable_vector<winrt::IInspectable>();
+        m_permutedItems.set(permutedItems);
+        m_permutedView.set(winrt::ItemsSourceView(permutedItems));
+    }
+
+    // ReplaceAll raises a single Reset, so the repeater re-realizes once per sort.
+    permutedItems.ReplaceAll(items);
+    m_isPermuted = true;
+}
+
+void DataGridRowsView::ClearPermutation()
+{
+    m_isPermuted = false;
+
+    // Never keep the app's items alive through a permutation nobody shows.
+    if (auto const permutedItems = m_permutedItems.get(); permutedItems && permutedItems.Size() > 0)
+    {
+        permutedItems.Clear();
+    }
 }
 
 int32_t DataGridRowsView::Size() const

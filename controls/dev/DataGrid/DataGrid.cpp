@@ -6,6 +6,7 @@
 #include "DataGrid.h"
 #include "DataGridAutomationPeer.h"
 #include "DataGridColumn.h"
+#include "DataGridColumnHeader.h"
 #include "DataGrid.properties.cpp"
 
 namespace
@@ -41,6 +42,17 @@ namespace
     {
         auto const frameworkElement = element.try_as<winrt::FrameworkElement>();
         return frameworkElement ? winrt::unbox_value_or<int32_t>(frameworkElement.Tag(), -1) : -1;
+    }
+
+    // A row element is a Button whose content is the [frozen | scrolling] cells Grid.
+    winrt::Grid RowPanelOf(const winrt::IInspectable& rowElement)
+    {
+        if (auto const contentControl = rowElement.try_as<winrt::ContentControl>())
+        {
+            return contentControl.Content().try_as<winrt::Grid>();
+        }
+
+        return rowElement.try_as<winrt::Grid>();
     }
 
     void ResetColumnDefinitions(const winrt::Grid& panel, int32_t count)
@@ -121,7 +133,12 @@ void DataGrid::UnhookTemplateParts()
 
     m_frozenHeadersPanel.set(nullptr);
     m_scrollingHeadersPanel.set(nullptr);
+    m_headerClickRevokers.clear();
+    m_headerKeyDownRevokers.clear();
     m_headerElements.clear();
+    m_columnHeaderStyle.set(nullptr);
+    m_rowClickRevokers.clear();
+    m_rowStyle.set(nullptr);
     m_rowFactory.set(nullptr);
 
     m_root.set(nullptr);
@@ -146,6 +163,23 @@ void DataGrid::OnApplyTemplate()
     m_scrollViewer.set(GetTemplateChildT<winrt::ScrollViewer>(c_scrollViewerName, controlProtected));
     m_rowsRepeater.set(GetTemplateChildT<winrt::ItemsRepeater>(c_rowsRepeaterName, controlProtected));
     m_frozenEdgeDivider.set(GetTemplateChildT<winrt::UIElement>(c_frozenEdgeDividerName, controlProtected));
+
+    // Optional: a custom template without the header or row style gets stock Button headers and rows.
+    if (auto const root = m_root.get())
+    {
+        auto const resources = root.Resources();
+        auto const headerKey = winrt::box_value(winrt::hstring{ c_columnHeaderStyleKey });
+        if (resources && resources.HasKey(headerKey))
+        {
+            m_columnHeaderStyle.set(resources.Lookup(headerKey).try_as<winrt::Style>());
+        }
+
+        auto const rowKey = winrt::box_value(winrt::hstring{ c_rowStyleKey });
+        if (resources && resources.HasKey(rowKey))
+        {
+            m_rowStyle.set(resources.Lookup(rowKey).try_as<winrt::Style>());
+        }
+    }
 
     if (auto const presenter = m_columnHeadersPresenter.get())
     {
@@ -206,6 +240,7 @@ void DataGrid::OnColumnsChanged()
     m_autoCellWidths.assign(m_columns.Size(), 0.0);
     SubscribeToColumns();
     RebuildColumnHeaders();
+    m_sortController.OnColumnsChanged();
     if (ResolveColumnWidths(m_lastAvailableWidth))
     {
         ++m_widthsVersion;
@@ -231,7 +266,9 @@ void DataGrid::SubscribeToColumns()
             winrt::DataGridColumn::HeaderProperty(),
             winrt::DataGridColumn::WidthProperty(),
             winrt::DataGridColumn::MinWidthProperty(),
-            winrt::DataGridColumn::MaxWidthProperty() })
+            winrt::DataGridColumn::MaxWidthProperty(),
+            winrt::DataGridColumn::SortDirectionProperty(),
+            winrt::DataGridColumn::CanUserSortProperty() })
         {
             m_columnPropertyRevokers.push_back(RegisterPropertyChanged(column, property, { this, &DataGrid::OnColumnPropertyChanged }));
         }
@@ -240,17 +277,25 @@ void DataGrid::SubscribeToColumns()
 
 void DataGrid::OnColumnPropertyChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& property)
 {
+    uint32_t index{};
+    auto const column = sender.try_as<winrt::DataGridColumn>();
+    const bool isColumnInGrid = column && m_columns.IndexOf(column, index);
+
+    // Sort state only drives the glyph and ItemStatus; it never re-sorts or re-measures.
+    if (property == winrt::DataGridColumn::SortDirectionProperty() || property == winrt::DataGridColumn::CanUserSortProperty())
+    {
+        if (isColumnInGrid)
+        {
+            RefreshColumnHeaderSortState(index);
+        }
+        return;
+    }
+
     if (property == winrt::DataGridColumn::HeaderProperty())
     {
-        uint32_t index{};
-        auto const column = sender.try_as<winrt::DataGridColumn>();
-        if (column && m_columns.IndexOf(column, index) && index < m_headerElements.size())
+        if (isColumnInGrid && index < m_headerElements.size())
         {
-            auto const header = m_headerElements[index].try_as<winrt::Border>();
-            if (auto const text = header ? header.Child().try_as<winrt::TextBlock>() : nullptr)
-            {
-                text.Text(HeaderText(column.Header()));
-            }
+            DataGridColumnHeaderHelpers::SetText(m_headerElements[index], HeaderText(column.Header()));
         }
     }
 
@@ -284,14 +329,7 @@ bool DataGrid::ResolveColumnWidths(double availableWidth)
                 double headerWidth = 0.0;
                 if (index < m_headerElements.size())
                 {
-                    if (auto const header = m_headerElements[index].try_as<winrt::Border>())
-                    {
-                        if (auto const content = header.Child())
-                        {
-                            content.Measure(UnboundedSize());
-                            headerWidth = content.DesiredSize().Width;
-                        }
-                    }
+                    headerWidth = DataGridColumnHeaderHelpers::MeasureContentWidth(m_headerElements[index]);
                 }
                 spec.autoWidth = std::max(headerWidth, m_autoCellWidths[index]);
             }
@@ -353,6 +391,8 @@ void DataGrid::UpdateFrozenEdgeDivider()
 
 void DataGrid::RebuildColumnHeaders()
 {
+    m_headerClickRevokers.clear();
+    m_headerKeyDownRevokers.clear();
     m_headerElements.clear();
 
     auto const frozenPanel = m_frozenHeadersPanel.get();
@@ -371,10 +411,16 @@ void DataGrid::RebuildColumnHeaders()
     {
         auto const header = CreateColumnHeaderElement(m_columns.GetAt(static_cast<uint32_t>(index)), index);
         m_headerElements.push_back(header);
+        if (auto const button = header.try_as<winrt::ButtonBase>())
+        {
+            m_headerClickRevokers.push_back(button.Click(winrt::auto_revoke, { this, &DataGrid::OnColumnHeaderClick }));
+        }
+        m_headerKeyDownRevokers.push_back(header.KeyDown(winrt::auto_revoke, { this, &DataGrid::OnColumnHeaderKeyDown }));
         (index < frozenCount ? frozenPanel : scrollingPanel).Children().Append(header);
     }
 
     UpdateColumnHeaderWidths();
+    RefreshColumnHeaderSortStates();
     SetTranslateX(scrollingPanel, -m_horizontalOffset);
     SetLeadingClip(scrollingPanel, m_horizontalOffset);
 }
@@ -394,18 +440,10 @@ void DataGrid::UpdateColumnHeaderWidths()
 
 winrt::FrameworkElement DataGrid::CreateColumnHeaderElement(const winrt::DataGridColumn& column, int32_t columnIndex)
 {
-    // The TextBlock spans the header so its UIA bounds are the column width.
-    winrt::TextBlock text;
-    text.Text(column ? HeaderText(column.Header()) : winrt::hstring{});
-    text.Padding(winrt::Thickness{ c_cellHorizontalPadding, 0.0, c_cellHorizontalPadding, 0.0 });
-    text.VerticalAlignment(winrt::VerticalAlignment::Center);
-    text.TextTrimming(winrt::TextTrimming::CharacterEllipsis);
-
-    winrt::Border header;
-    header.MinHeight(c_headerMinHeight);
-    header.Tag(winrt::box_value(columnIndex));
-    header.Child(text);
-    return header;
+    return DataGridColumnHeaderHelpers::Create(
+        column ? HeaderText(column.Header()) : winrt::hstring{},
+        columnIndex,
+        m_columnHeaderStyle.get());
 }
 
 winrt::UIElement DataGrid::CreateRowElement()
@@ -426,12 +464,22 @@ winrt::UIElement DataGrid::CreateRowElement()
 
     row.Children().Append(frozenPanel);
     row.Children().Append(scrollingPanel);
-    return row;
+
+    // The row is a focusable Button until the private DataGridRow primitive exists: Click covers mouse, touch,
+    // pen, Space/Enter and UIA Invoke, and its peer is the row element under PART_RowsRepeater's peer.
+    winrt::Button rowElement;
+    if (auto const style = m_rowStyle.get())
+    {
+        rowElement.Style(style);
+    }
+    rowElement.Content(row);
+    m_rowClickRevokers.push_back(rowElement.Click(winrt::auto_revoke, { this, &DataGrid::OnRowClick }));
+    return rowElement;
 }
 
 void DataGrid::SyncRowElement(const winrt::UIElement& rowElement)
 {
-    auto const row = rowElement.try_as<winrt::Grid>();
+    auto const row = RowPanelOf(rowElement);
     if (!row || row.Children().Size() != 2)
     {
         return;
@@ -616,7 +664,7 @@ void DataGrid::ApplyHorizontalOffset(double offset)
         const int32_t count = winrt::VisualTreeHelper::GetChildrenCount(repeater);
         for (int32_t index = 0; index < count; ++index)
         {
-            if (auto const row = winrt::VisualTreeHelper::GetChild(repeater, index).try_as<winrt::Grid>())
+            if (auto const row = RowPanelOf(winrt::VisualTreeHelper::GetChild(repeater, index)))
             {
                 ApplyHorizontalOffsetToRow(row);
             }
@@ -637,7 +685,7 @@ void DataGrid::ApplyHorizontalOffsetToRow(const winrt::Grid& row)
 
 void DataGrid::MeasureAutoWidthCells(const winrt::UIElement& rowElement)
 {
-    auto const row = rowElement.try_as<winrt::Grid>();
+    auto const row = RowPanelOf(rowElement);
     if (!row)
     {
         return;
@@ -732,6 +780,10 @@ void DataGrid::OnPropertyChanged(const winrt::DependencyPropertyChangedEventArgs
     {
         RegenerateColumns();
     }
+    else if (property == s_CanUserSortColumnsProperty)
+    {
+        RefreshColumnHeaderSortStates();
+    }
     else if (property == s_FrozenColumnCountProperty)
     {
         if (FrozenColumnCount() < 0)
@@ -771,6 +823,7 @@ void DataGrid::OnUnloaded(const winrt::IInspectable& /*sender*/, const winrt::Ro
 void DataGrid::OnItemsSourceChanged()
 {
     m_rowsView.SetSource(ItemsSource());
+    m_sortController.OnSourceChanged();
     if (m_isRowsSourceAttached)
     {
         AttachRowsSource();
@@ -783,15 +836,15 @@ void DataGrid::AttachRowsSource()
 {
     m_itemsSourceViewCollectionChangedRevoker.revoke();
 
-    auto const view = m_rowsView.View();
-    if (view)
+    // Changes are observed on the source; the repeater shows the display order (source or sort permutation).
+    if (auto const sourceView = m_rowsView.SourceView())
     {
-        m_itemsSourceViewCollectionChangedRevoker = view.CollectionChanged(winrt::auto_revoke, { this, &DataGrid::OnItemsSourceViewCollectionChanged });
+        m_itemsSourceViewCollectionChangedRevoker = sourceView.CollectionChanged(winrt::auto_revoke, { this, &DataGrid::OnItemsSourceViewCollectionChanged });
     }
 
     if (auto const repeater = m_rowsRepeater.get())
     {
-        repeater.ItemsSource(view);
+        repeater.ItemsSource(m_rowsView.View());
     }
 
     m_isRowsSourceAttached = true;
@@ -821,6 +874,9 @@ void DataGrid::OnItemsSourceViewCollectionChanged(const winrt::IInspectable& /*s
     {
         RegenerateColumns();
     }
+
+    // A sorted grid shows a snapshot of the source; re-sort it with the same keys.
+    m_sortController.OnSourceChanged();
 }
 
 void DataGrid::RegenerateColumns()
