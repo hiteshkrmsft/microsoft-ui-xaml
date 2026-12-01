@@ -45,6 +45,9 @@ public:
     bool IsItemSelected(winrt::IInspectable const& item) const;
     bool IsCellSelected(winrt::IInspectable const& item, winrt::DataGridColumn const& column) const;
     winrt::DataGridColumn AnchorColumn() const;
+    bool HasAnchor() const noexcept { return m_anchorItem != nullptr; }
+    // Keyboard focus moved without selecting (Extended): the next Shift range starts here (B-29, B-30).
+    void SetAnchor(winrt::IInspectable const& item, winrt::DataGridColumn const& column);
 
 private:
     struct Delta

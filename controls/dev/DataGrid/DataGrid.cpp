@@ -13,6 +13,66 @@ namespace
 {
     constexpr float c_unboundedClipExtent{ 1.0e6f };
 
+    // Stand-in for the private DataGridCell primitive. A stock ContentControl has no automation peer, so the focused
+    // cell would be missing from the UIA tree and Grid.GetItem could only hand out an unparented peer. Owning its
+    // peer lets framework peer discovery (row children, focus events) and Grid.GetItem return the same element.
+    class DataGridCellElement :
+        public ReferenceTracker<DataGridCellElement, winrt::Microsoft::UI::Xaml::Controls::ContentControlT, winrt::composable>
+    {
+    public:
+        static winrt::ContentControl Create()
+        {
+            return winrt::make<DataGridCellElement>().as<winrt::ContentControl>();
+        }
+
+        winrt::hstring GetRuntimeClassName() const
+        {
+            return winrt::hstring_name_of<winrt::ContentControl>();
+        }
+
+        winrt::AutomationPeer OnCreateAutomationPeer()
+        {
+            return winrt::FrameworkElementAutomationPeer(get_strong().as<winrt::FrameworkElement>());
+        }
+    };
+
+    // The cell's accessible name follows its displayed value; a fresh Binding mirrors the column's so the app's
+    // Binding object is never shared between targets.
+    void BindCellAutomationName(const winrt::FrameworkElement& cell, const winrt::BindingBase& columnBinding)
+    {
+        auto const binding = columnBinding.try_as<winrt::Binding>();
+        if (!binding)
+        {
+            return;
+        }
+
+        winrt::Binding nameBinding;
+        if (auto const path = binding.Path())
+        {
+            nameBinding.Path(path);
+        }
+        if (auto const source = binding.Source())
+        {
+            nameBinding.Source(source);
+        }
+        if (auto const relativeSource = binding.RelativeSource())
+        {
+            nameBinding.RelativeSource(relativeSource);
+        }
+        if (!binding.ElementName().empty())
+        {
+            nameBinding.ElementName(binding.ElementName());
+        }
+        if (auto const converter = binding.Converter())
+        {
+            nameBinding.Converter(converter);
+            nameBinding.ConverterParameter(binding.ConverterParameter());
+            nameBinding.ConverterLanguage(binding.ConverterLanguage());
+        }
+        nameBinding.Mode(winrt::BindingMode::OneWay);
+        winrt::BindingOperations::SetBinding(cell, winrt::AutomationProperties::NameProperty(), nameBinding);
+    }
+
     winrt::Size UnboundedSize()
     {
         return winrt::Size{ std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity() };
@@ -101,6 +161,15 @@ DataGrid::DataGrid()
     m_loadedRevoker = Loaded(winrt::auto_revoke, { this, &DataGrid::OnLoaded });
     m_unloadedRevoker = Unloaded(winrt::auto_revoke, { this, &DataGrid::OnUnloaded });
     m_checkGlyphConverter.set(winrt::make<DataGridCheckGlyphConverter>());
+
+    // Tunneling, so navigation keys are resolved before the row Buttons and PART_ScrollViewer see them.
+    m_previewKeyDownRevoker = PreviewKeyDown(winrt::auto_revoke, { this, &DataGrid::OnPreviewKeyDownHandler });
+    // handledEventsToo: hands Enter/Escape back to the app after the row Button stand-in let them pass. The handler
+    // lives on this element, so it never outlives the grid.
+    AddHandler(
+        winrt::UIElement::KeyDownEvent(),
+        winrt::box_value(winrt::KeyEventHandler{ this, &DataGrid::OnKeyDownAfterDescendants }),
+        true /* handledEventsToo */);
 }
 
 void DataGrid::UnhookTemplateParts()
@@ -109,6 +178,7 @@ void DataGrid::UnhookTemplateParts()
     m_scrollViewerViewChangedRevoker.revoke();
     m_repeaterElementPreparedRevoker.revoke();
     m_repeaterElementClearingRevoker.revoke();
+    m_clearingRow = nullptr;
     m_rootGettingFocusRevoker.revoke();
 
     if (auto const repeater = m_rowsRepeater.get())
@@ -169,6 +239,9 @@ void DataGrid::OnApplyTemplate()
     // Optional: a custom template without the header or row style gets stock Button headers and rows.
     if (auto const root = m_root.get())
     {
+        // Tab, Shift+Tab and XY entry land on the current cell (05-lld.md "Keyboard handling").
+        m_rootGettingFocusRevoker = root.GettingFocus(winrt::auto_revoke, { this, &DataGrid::OnRootGettingFocus });
+
         auto const resources = root.Resources();
         auto const headerKey = winrt::box_value(winrt::hstring{ c_columnHeaderStyleKey });
         if (resources && resources.HasKey(headerKey))
@@ -218,6 +291,7 @@ void DataGrid::OnApplyTemplate()
         m_rowFactory.set(winrt::make<DataGridRowFactory>(*this));
         repeater.ItemTemplate(m_rowFactory.get());
         m_repeaterElementPreparedRevoker = repeater.ElementPrepared(winrt::auto_revoke, { this, &DataGrid::OnRepeaterElementPrepared });
+        m_repeaterElementClearingRevoker = repeater.ElementClearing(winrt::auto_revoke, { this, &DataGrid::OnRepeaterElementClearing });
         AttachRowsSource();
     }
 
@@ -475,6 +549,21 @@ winrt::UIElement DataGrid::CreateRowElement()
     row.Children().Append(frozenPanel);
     row.Children().Append(scrollingPanel);
 
+    // Sees a focused cell's keys before the row Button does; rows are pooled for the grid's lifetime and never shared,
+    // so the grid is captured weakly instead of keeping a revoker per row.
+    auto const weakThis = get_weak();
+    row.AddHandler(
+        winrt::UIElement::KeyDownEvent(),
+        winrt::box_value(winrt::KeyEventHandler(
+            [weakThis](winrt::IInspectable const&, winrt::KeyRoutedEventArgs const& args)
+            {
+                if (auto const strongThis = weakThis.get())
+                {
+                    strongThis->OnRowCellsKeyDown(args);
+                }
+            })),
+        false /* handledEventsToo */);
+
     // The row is a focusable Button until the private DataGridRow primitive exists: Click covers mouse, touch,
     // pen, Space/Enter and UIA Invoke, and its peer is the row element under PART_RowsRepeater's peer.
     winrt::Button rowElement;
@@ -583,12 +672,21 @@ void DataGrid::SyncCells(const winrt::Grid& panel, int32_t first, int32_t last, 
 
 winrt::FrameworkElement DataGrid::CreateCellElement(const winrt::DataGridColumn& column, int32_t columnIndex, int32_t panelColumn)
 {
-    winrt::Border cell;
-    cell.Padding(winrt::Thickness{ c_cellHorizontalPadding, 0.0, c_cellHorizontalPadding, 0.0 });
-    // Reserved for the selected cell's border (DataGridCellSelectedStyle), so selecting never shifts the content.
-    cell.BorderThickness(winrt::Thickness{ 1.0, 1.0, 1.0, 1.0 });
+    // The cell is a focus target for the keyboard navigator and UIA Grid.GetItem (B-23..B-32) until the private
+    // DataGridCell primitive exists; the Border inside carries padding and the selected look.
+    auto const cell = DataGridCellElement::Create();
+    cell.IsTabStop(true);
+    cell.UseSystemFocusVisuals(true);
+    cell.HorizontalContentAlignment(winrt::HorizontalAlignment::Stretch);
+    cell.VerticalContentAlignment(winrt::VerticalAlignment::Stretch);
     cell.Tag(winrt::box_value(columnIndex));
     winrt::Grid::SetColumn(cell, panelColumn);
+
+    winrt::Border cellVisual;
+    cellVisual.Padding(winrt::Thickness{ c_cellHorizontalPadding, 0.0, c_cellHorizontalPadding, 0.0 });
+    // Reserved for the selected cell's border (DataGridCellSelectedStyle), so selecting never shifts the content.
+    cellVisual.BorderThickness(winrt::Thickness{ 1.0, 1.0, 1.0, 1.0 });
+    cell.Content(cellVisual);
 
     // Cells bind to the row's DataContext (set by the repeater), so INotifyPropertyChanged updates flow through.
     if (auto const checkBoxColumn = column.try_as<winrt::DataGridCheckBoxColumn>())
@@ -622,7 +720,9 @@ winrt::FrameworkElement DataGrid::CreateCellElement(const winrt::DataGridColumn&
             glyphBinding.Converter(m_checkGlyphConverter.get());
             winrt::BindingOperations::SetBinding(glyph, winrt::FontIcon::GlyphProperty(), glyphBinding);
         }
-        cell.Child(glyph);
+        // The glyph carries no text; the column header names the cell until the cell peer reports the check state.
+        winrt::AutomationProperties::SetName(cell, HeaderText(column.Header()));
+        cellVisual.Child(glyph);
     }
     else if (auto const boundColumn = column.try_as<winrt::DataGridBoundColumn>())
     {
@@ -632,8 +732,9 @@ winrt::FrameworkElement DataGrid::CreateCellElement(const winrt::DataGridColumn&
         if (auto const binding = boundColumn.Binding())
         {
             winrt::BindingOperations::SetBinding(text, winrt::TextBlock::TextProperty(), binding);
+            BindCellAutomationName(cell, binding);
         }
-        cell.Child(text);
+        cellVisual.Child(text);
     }
 
     return cell;
@@ -976,6 +1077,11 @@ void DataGrid::OnScrollViewerViewChanged(const winrt::IInspectable& /*sender*/, 
 
 void DataGrid::OnRepeaterElementPrepared(const winrt::ItemsRepeater& /*sender*/, const winrt::ItemsRepeaterElementPreparedEventArgs& args)
 {
+    if (m_clearingRow.get() == args.Element())
+    {
+        m_clearingRow = nullptr;
+    }
+
     // The repeater sets the row's DataContext before raising this, so the cells hold their bound values.
     MeasureAutoWidthCells(args.Element());
     UpdateRowSelectionVisual(args.Element());

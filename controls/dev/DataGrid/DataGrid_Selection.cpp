@@ -21,6 +21,30 @@ namespace
         auto const frameworkElement = element ? element.try_as<winrt::FrameworkElement>() : nullptr;
         return frameworkElement ? winrt::unbox_value_or<int32_t>(frameworkElement.Tag(), -1) : -1;
     }
+
+    // The column of the cell that contains `source` inside the row element, else -1 (the row itself, or its chrome).
+    int32_t CellColumnIndexWithin(const winrt::IInspectable& source, const winrt::UIElement& row)
+    {
+        for (auto current = source ? source.try_as<winrt::DependencyObject>() : nullptr;
+            current && current != row;
+            current = winrt::VisualTreeHelper::GetParent(current))
+        {
+            const int32_t columnIndex = CellColumnIndexOf(current);
+            if (columnIndex >= 0)
+            {
+                return columnIndex;
+            }
+        }
+        return -1;
+    }
+
+    // A cell is a focusable ContentControl around the Border that takes DataGridCellSelectedStyle.
+    winrt::FrameworkElement CellVisualOf(const winrt::FrameworkElement& cell)
+    {
+        auto const contentControl = cell.try_as<winrt::ContentControl>();
+        auto const visual = contentControl ? contentControl.Content().try_as<winrt::Border>() : nullptr;
+        return visual ? visual.as<winrt::FrameworkElement>() : cell;
+    }
 }
 
 void DataGrid::SelectAll()
@@ -78,17 +102,7 @@ void DataGrid::HookRowSelectionInput(const winrt::Button& rowElement)
 void DataGrid::OnRowPointerPressed(const winrt::IInspectable& sender, const winrt::Microsoft::UI::Xaml::Input::PointerRoutedEventArgs& args)
 {
     auto const row = sender.try_as<winrt::UIElement>();
-    int32_t columnIndex = -1;
-    for (auto current = args.OriginalSource().try_as<winrt::DependencyObject>();
-        current && current != row;
-        current = winrt::VisualTreeHelper::GetParent(current))
-    {
-        columnIndex = CellColumnIndexOf(current);
-        if (columnIndex >= 0)
-        {
-            break;
-        }
-    }
+    const int32_t columnIndex = CellColumnIndexWithin(args.OriginalSource(), row);
 
     m_pressedRow = nullptr;
     if (row)
@@ -119,9 +133,10 @@ void DataGrid::OnRowKeyDown(const winrt::IInspectable& sender, const winrt::KeyR
     m_keySelectedRow = winrt::make_weak(row);
     if (!isRepeat)
     {
+        // A focused cell selects its own (row, column); Space on the row itself has no cell.
         SelectFromRow(
             row,
-            -1 /* no pressed cell */,
+            CellColumnIndexWithin(args.OriginalSource(), row),
             DataGridColumnHeaderHelpers::IsKeyDown(winrt::VirtualKey::Control),
             DataGridColumnHeaderHelpers::IsKeyDown(winrt::VirtualKey::Shift));
     }
@@ -304,12 +319,14 @@ void DataGrid::UpdateRowSelectionVisual(const winrt::UIElement& rowElement)
 
         for (auto const& cellElement : cellsPanel.Children())
         {
-            auto const cell = cellElement.try_as<winrt::FrameworkElement>();
-            const int32_t columnIndex = CellColumnIndexOf(cell);
-            if (!cell || columnIndex < 0 || columnIndex >= columnCount)
+            auto const cellHost = cellElement.try_as<winrt::FrameworkElement>();
+            const int32_t columnIndex = CellColumnIndexOf(cellHost);
+            if (!cellHost || columnIndex < 0 || columnIndex >= columnCount)
             {
                 continue;
             }
+
+            auto const cell = CellVisualOf(cellHost);
 
             const bool isCellSelected = isCellUnit && selectedStyle &&
                 m_selectionController.IsCellSelected(item, m_columns.GetAt(static_cast<uint32_t>(columnIndex)));

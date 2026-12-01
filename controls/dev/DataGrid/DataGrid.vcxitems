@@ -36,6 +36,7 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)DataGridSelectionController.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)DataGridCellSelection.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)DataGridColumnHeader.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DataGridKeyboardNavigator.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="$(MSBuildThisFileDirectory)DataGrid.cpp" />
@@ -56,6 +57,8 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)DataGridSelectionController.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)DataGridCellSelection.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)DataGridColumnHeader.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGrid_Keyboard.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGridKeyboardNavigator.cpp" />
   </ItemGroup>
   <ItemGroup>
     <!-- The 'en-us' literal is rewritten to '**' by ExpandEnUSPRIResourceToWildcards in

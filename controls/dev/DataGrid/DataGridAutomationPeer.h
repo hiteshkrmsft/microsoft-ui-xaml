@@ -20,6 +20,9 @@ public:
     hstring GetClassNameCore();
     winrt::AutomationControlType GetAutomationControlTypeCore();
     winrt::IVector<winrt::AutomationPeer> GetChildrenCore();
+    // The grid is not a tab stop itself; UIA focus goes to its current cell (B-23).
+    bool IsKeyboardFocusableCore();
+    void SetFocusCore();
 
     // IGridProvider
     int32_t RowCount();
@@ -53,6 +56,8 @@ public:
         winrt::IInspectable const& value);
 
 private:
+    DataGrid* OwnerImpl();
+
     // Peer for the column-headers host; cached so the UIA element keeps its identity across walks.
     tracker_ref<winrt::AutomationPeer> m_columnHeadersPeer{ this };
     winrt::weak_ref<winrt::Panel> m_columnHeadersPeerOwner{ nullptr };

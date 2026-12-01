@@ -457,6 +457,18 @@ winrt::DataGridColumn DataGridSelectionController::AnchorColumn() const
     return m_anchorColumn.get();
 }
 
+void DataGridSelectionController::SetAnchor(winrt::IInspectable const& item, winrt::DataGridColumn const& column)
+{
+    // Only a row that is in the source can anchor a range; anything else leaves the anchor unset.
+    if (!item || !IsInSource(item))
+    {
+        return;
+    }
+
+    m_anchorItem = item;
+    m_anchorColumn = column ? winrt::make_weak(column) : winrt::weak_ref<winrt::DataGridColumn>{ nullptr };
+}
+
 bool DataGridSelectionController::AddItem(winrt::IInspectable const& item, Delta& delta)
 {
     if (!item || !m_itemKeys.insert(KeyOf(item)).second)

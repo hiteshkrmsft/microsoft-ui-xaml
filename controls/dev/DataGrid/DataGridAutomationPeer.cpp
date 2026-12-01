@@ -14,7 +14,35 @@ DataGridAutomationPeer::DataGridAutomationPeer(winrt::DataGrid const& owner)
 
 winrt::IInspectable DataGridAutomationPeer::GetPatternCore(winrt::PatternInterface const& patternInterface)
 {
+    // Grid addresses cells for UIA clients and keyboard tests (05-lld.md "Automation peer").
+    if (patternInterface == winrt::PatternInterface::Grid)
+    {
+        return *this;
+    }
+
     return __super::GetPatternCore(patternInterface);
+}
+
+DataGrid* DataGridAutomationPeer::OwnerImpl()
+{
+    auto const grid = Owner().try_as<winrt::DataGrid>();
+    return grid ? winrt::get_self<DataGrid>(grid) : nullptr;
+}
+
+bool DataGridAutomationPeer::IsKeyboardFocusableCore()
+{
+    auto const grid = OwnerImpl();
+    return grid && grid->IsEnabled() && grid->Columns().Size() > 0;
+}
+
+void DataGridAutomationPeer::SetFocusCore()
+{
+    if (auto const grid = OwnerImpl(); grid && grid->IsEnabled() && grid->KeyboardNavigator().FocusCurrent())
+    {
+        return;
+    }
+
+    __super::SetFocusCore();
 }
 
 hstring DataGridAutomationPeer::GetClassNameCore()
@@ -58,17 +86,51 @@ winrt::IVector<winrt::AutomationPeer> DataGridAutomationPeer::GetChildrenCore()
 
 int32_t DataGridAutomationPeer::RowCount()
 {
-    return 0;
+    auto const grid = OwnerImpl();
+    return grid ? grid->DisplayRowCount() : 0;
 }
 
 int32_t DataGridAutomationPeer::ColumnCount()
 {
-    return 0;
+    auto const grid = OwnerImpl();
+    return grid ? static_cast<int32_t>(grid->Columns().Size()) : 0;
 }
 
-winrt::IRawElementProviderSimple DataGridAutomationPeer::GetItem(int32_t /*row*/, int32_t /*column*/)
+winrt::IRawElementProviderSimple DataGridAutomationPeer::GetItem(int32_t row, int32_t column)
 {
-    return nullptr;
+    auto const grid = OwnerImpl();
+    if (!grid)
+    {
+        return nullptr;
+    }
+
+    if (row < 0 || column < 0 || row >= grid->DisplayRowCount() || column >= static_cast<int32_t>(grid->Columns().Size()))
+    {
+        throw winrt::hresult_invalid_argument();
+    }
+
+    // Realizes only the requested row; a scrolling column outside the viewport is brought into view to realize it.
+    auto cell = grid->RealizeCell(row, column, false /* bringIntoView */);
+    if (!cell)
+    {
+        cell = grid->RealizeCell(row, column, true /* bringIntoView */);
+    }
+    if (!cell)
+    {
+        return nullptr;
+    }
+
+    // Cells own their peer, so this is the same element UIA reaches through the row and focus events.
+    auto peer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(cell);
+    if (!peer)
+    {
+        if (auto const element = cell.try_as<winrt::FrameworkElement>())
+        {
+            peer = winrt::FrameworkElementAutomationPeer(element);
+        }
+    }
+
+    return peer ? ProviderFromPeer(peer) : nullptr;
 }
 
 winrt::RowOrColumnMajor DataGridAutomationPeer::RowOrColumnMajor()

@@ -10,6 +10,7 @@
 #include "DataGrid.properties.h"
 #include "DataGridColumnGenerator.h"
 #include "DataGridColumnLayout.h"
+#include "DataGridKeyboardNavigator.h"
 #include "DataGridRowsView.h"
 #include "DataGridSelectionController.h"
 #include "DataGridSortController.h"
@@ -69,6 +70,28 @@ public:
     // Refreshes the selection visuals of the realized rows and cells.
     void OnSelectionApplied();
 
+    // Keyboard and focus (DataGrid_Keyboard.cpp), used by DataGridKeyboardNavigator and the automation peer.
+    DataGridKeyboardNavigator& KeyboardNavigator() noexcept { return m_keyboardNavigator; }
+    int32_t DisplayRowCount() const;
+    winrt::IInspectable DisplayItemAt(int32_t rowIndex) const;
+    int32_t DisplayIndexOf(winrt::IInspectable const& item) const;
+    winrt::FrameworkElement ColumnHeaderElement(int32_t columnIndex) const;
+    // The focusable cell element for (display row, column), realizing the row; bringIntoView also scrolls a scrolling
+    // column into the viewport so it is realized. Null when out of range or not realizable.
+    winrt::UIElement RealizeCell(int32_t rowIndex, int32_t columnIndex, bool bringIntoView);
+    // Classifies a focused element: a header (columnIndex), a cell (rowIndex, columnIndex) or a row (rowIndex, -1).
+    bool LocateFocusTarget(winrt::DependencyObject const& element, int32_t& rowIndex, int32_t& columnIndex, bool& isHeader);
+    bool IsWithinGrid(winrt::DependencyObject const& element);
+    // True for a focus move ItemsRepeater makes off a row it is clearing (source reset or removal): it focuses the
+    // next realized row container, which is not a cell or header the user chose.
+    bool IsRepeaterFocusRescue(winrt::DependencyObject const& oldFocus, winrt::DependencyObject const& newFocus);
+    // Focuses the next (or previous) tab stop outside the grid; false when there is none in this window.
+    bool TryMoveFocusOutOfGrid(bool reverse);
+    double RowsViewportHeight() const;
+    double RowHeightAt(int32_t rowIndex) const;
+    // Space-like selection of the row or cell at (display row, column); toggle = Ctrl in Extended.
+    void SelectFromKeyboard(int32_t rowIndex, int32_t columnIndex, bool toggle);
+
 private:
     static constexpr std::wstring_view c_rootName{ L"PART_Root" };
     static constexpr std::wstring_view c_columnHeadersHostName{ L"PART_ColumnHeadersHost" };
@@ -96,6 +119,7 @@ private:
     void OnScrollViewerViewChanging(const winrt::IInspectable& sender, const winrt::ScrollViewerViewChangingEventArgs& args);
     void OnScrollViewerViewChanged(const winrt::IInspectable& sender, const winrt::ScrollViewerViewChangedEventArgs& args);
     void OnRepeaterElementPrepared(const winrt::ItemsRepeater& sender, const winrt::ItemsRepeaterElementPreparedEventArgs& args);
+    void OnRepeaterElementClearing(const winrt::ItemsRepeater& sender, const winrt::ItemsRepeaterElementClearingEventArgs& args);
 
     // Source (05-lld.md "Data flow" 1-2).
     void OnItemsSourceChanged();
@@ -147,6 +171,14 @@ private:
     bool HandleSelectionKey(const winrt::KeyRoutedEventArgs& args);
     void UpdateRowSelectionVisual(const winrt::UIElement& rowElement);
 
+    // Keyboard and focus (DataGrid_Keyboard.cpp).
+    void OnPreviewKeyDownHandler(const winrt::IInspectable& sender, const winrt::KeyRoutedEventArgs& args);
+    void OnKeyDownAfterDescendants(const winrt::IInspectable& sender, const winrt::KeyRoutedEventArgs& args);
+    void OnRowCellsKeyDown(const winrt::KeyRoutedEventArgs& args);
+    void OnRootGettingFocus(const winrt::UIElement& sender, const winrt::GettingFocusEventArgs& args);
+    void EnsureColumnInView(int32_t columnIndex);
+    winrt::UIElement FindCellElement(const winrt::UIElement& rowElement, int32_t columnIndex) const;
+
     winrt::IObservableVector<winrt::DataGridColumn> m_columns{ winrt::single_threaded_observable_vector<winrt::DataGridColumn>() };
     winrt::IObservableVector<winrt::IInspectable> m_selectedItems{ winrt::single_threaded_observable_vector<winrt::IInspectable>() };
     winrt::IObservableVector<winrt::DataGridCellInfo> m_selectedCells{ winrt::single_threaded_observable_vector<winrt::DataGridCellInfo>() };
@@ -171,6 +203,7 @@ private:
     winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
     winrt::FrameworkElement::Unloaded_revoker m_unloadedRevoker{};
     winrt::Control::IsEnabledChanged_revoker m_isEnabledChangedRevoker{};
+    winrt::UIElement::PreviewKeyDown_revoker m_previewKeyDownRevoker{};
     // RegisterPropertyChangedCallback(Header, Width, MinWidth, MaxWidth, SortDirection, CanUserSort) per column;
     // rebuilt on Columns changes.
     std::vector<PropertyChanged_revoker> m_columnPropertyRevokers;
@@ -194,6 +227,7 @@ private:
     DataGridRowsView m_rowsView{ this };
     DataGridSortController m_sortController{ *this, m_rowsView };
     DataGridSelectionController m_selectionController{ *this, m_rowsView, m_selectedItems, m_selectedCells };
+    DataGridKeyboardNavigator m_keyboardNavigator{ *this };
     DataGridColumnLayout m_columnLayout;
     DataGridColumnGenerator m_columnGenerator;
     std::vector<winrt::DataGridColumn> m_generatedColumns;
@@ -214,4 +248,10 @@ private:
     // The row that Space already selected on key down; the Button's key-up Click for that press is consumed, not
     // applied a second time (a second Ctrl+Space toggle would undo the first).
     winrt::weak_ref<winrt::UIElement> m_keySelectedRow{ nullptr };
+    // Enter or Escape on a body cell, marked handled only while it passes the row Button stand-in (which would click
+    // on Enter) and handed back unhandled at the grid, so the app sees it (B-33).
+    winrt::VirtualKey m_shieldedKey{ winrt::VirtualKey::None };
+    // The row ItemsRepeater is clearing; it moves focus off that row right after ElementClearing. Reset when the row
+    // is prepared again.
+    winrt::weak_ref<winrt::UIElement> m_clearingRow{ nullptr };
 };

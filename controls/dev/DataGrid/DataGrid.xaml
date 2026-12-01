@@ -7,6 +7,10 @@
     <!-- DataGrid default style (scaffold). Declares the template parts and visual-state groups from
          05-lld.md; states carry no setters or triggers until the theming increment (inc-08). -->
     <Style TargetType="controls:DataGrid">
+        <!-- One tab stop, not a stop of its own (B-25): focus lives on cells and headers; Tab and XY entry land on the
+             current cell (DataGridKeyboardNavigator), and the next Tab leaves the grid. -->
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="TabFocusNavigation" Value="Once" />
         <Setter Property="Background" Value="{ThemeResource DataGridBackground}" />
         <Setter Property="Foreground" Value="{ThemeResource DataGridCellForeground}" />
         <Setter Property="BorderBrush" Value="{ThemeResource DataGridBorderBrush}" />
