@@ -13,26 +13,28 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Disabled"
+                      TabFocusNavigation="Once">
             <StackPanel Orientation="Horizontal" Spacing="4">
                 <Button x:Name="BeforeGridButton" AutomationProperties.AutomationId="BeforeGridButton" Content="Before grid" />
-                <Button AutomationProperties.AutomationId="ResetFixtureButton" Content="Reset" Click="ResetFixtureButton_Click" />
-                <Button AutomationProperties.AutomationId="LoadLargeSourceButton" Content="100k rows" Click="LoadLargeSourceButton_Click" />
-                <Button AutomationProperties.AutomationId="ScrollEndButton" Content="End" Click="ScrollEndButton_Click" />
-                <Button AutomationProperties.AutomationId="ExercisePointerResizeButton" Content="Resize inputs" Click="ExercisePointerResizeButton_Click" />
-                <Button AutomationProperties.AutomationId="ExerciseSelectionButton" Content="Selection inputs" Click="ExerciseSelectionButton_Click" />
-                <Button AutomationProperties.AutomationId="ExerciseUiaButton" Content="UIA" Click="ExerciseUiaButton_Click" />
-                <Button AutomationProperties.AutomationId="SelectAndSortButton" Content="Select and sort" Click="SelectAndSortButton_Click" />
-                <Button AutomationProperties.AutomationId="ToggleThemeButton" Content="Theme" Click="ToggleThemeButton_Click" />
-                <Button AutomationProperties.AutomationId="HighContrastFixtureButton" Content="HC fixture" Click="HighContrastFixtureButton_Click" />
-                <Button AutomationProperties.AutomationId="ToggleRtlButton" Content="RTL" Click="ToggleRtlButton_Click" />
-                <Button AutomationProperties.AutomationId="ToggleEnabledButton" Content="Enabled" Click="ToggleEnabledButton_Click" />
-                <Button AutomationProperties.AutomationId="PseudoLocalizationButton" Content="Pseudo-loc" Click="PseudoLocalizationButton_Click" />
-                <Button AutomationProperties.AutomationId="Scale100Button" Content="100%" Click="ScaleButton_Click" Tag="1" />
-                <Button AutomationProperties.AutomationId="Scale150Button" Content="150%" Click="ScaleButton_Click" Tag="1.5" />
-                <Button AutomationProperties.AutomationId="Scale200Button" Content="200%" Click="ScaleButton_Click" Tag="2" />
-                <Button AutomationProperties.AutomationId="Scale300Button" Content="300%" Click="ScaleButton_Click" Tag="3" />
-                <Button AutomationProperties.AutomationId="Scaleancestor-200Button" Content="Ancestor 200%" Click="ScaleButton_Click" Tag="2" />
+                <Button AutomationProperties.AutomationId="ResetFixtureButton" Content="Reset" Click="ResetFixtureButton_Click" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="LoadLargeSourceButton" Content="100k rows" Click="LoadLargeSourceButton_Click" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="ScrollEndButton" Content="End" Click="ScrollEndButton_Click" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="ExercisePointerResizeButton" Content="Resize inputs" Click="ExercisePointerResizeButton_Click" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="ExerciseSelectionButton" Content="Selection inputs" Click="ExerciseSelectionButton_Click" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="ExerciseUiaButton" Content="UIA" Click="ExerciseUiaButton_Click" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="SelectAndSortButton" Content="Select and sort" Click="SelectAndSortButton_Click" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="ToggleThemeButton" Content="Theme" Click="ToggleThemeButton_Click" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="HighContrastFixtureButton" Content="HC fixture" Click="HighContrastFixtureButton_Click" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="ToggleRtlButton" Content="RTL" Click="ToggleRtlButton_Click" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="ToggleEnabledButton" Content="Enabled" Click="ToggleEnabledButton_Click" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="PseudoLocalizationButton" Content="Pseudo-loc" Click="PseudoLocalizationButton_Click" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="Scale100Button" Content="100%" Click="ScaleButton_Click" Tag="1" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="Scale150Button" Content="150%" Click="ScaleButton_Click" Tag="1.5" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="Scale200Button" Content="200%" Click="ScaleButton_Click" Tag="2" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="Scale300Button" Content="300%" Click="ScaleButton_Click" Tag="3" IsTabStop="False" />
+                <Button AutomationProperties.AutomationId="Scaleancestor-200Button" Content="Ancestor 200%" Click="ScaleButton_Click" Tag="2" IsTabStop="False" />
             </StackPanel>
         </ScrollViewer>
 

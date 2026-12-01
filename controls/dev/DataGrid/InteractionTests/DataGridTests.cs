@@ -115,6 +115,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                                 ? RequireHeader("Customer")
                                 : RequireCell(0, 0);
                     start.SetFocus();
+                    Wait.ForIdle();
+                    Verify.IsTrue(start.HasKeyboardFocus,
+                        $"Precondition: keyboard case '{testCase.Name}' must begin on its requested element.");
                     testCase.Send();
                     Wait.ForIdle();
                     ElementCache.Clear();
