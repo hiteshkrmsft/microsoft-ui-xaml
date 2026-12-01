@@ -43,6 +43,18 @@ public:
     bool CancelEdit();
 
 private:
+    static constexpr std::wstring_view c_rootName{ L"PART_Root" };
+    static constexpr std::wstring_view c_columnHeadersHostName{ L"PART_ColumnHeadersHost" };
+    static constexpr std::wstring_view c_columnHeadersPresenterName{ L"PART_ColumnHeadersPresenter" };
+    static constexpr std::wstring_view c_scrollViewerName{ L"PART_ScrollViewer" };
+    static constexpr std::wstring_view c_rowsRepeaterName{ L"PART_RowsRepeater" };
+    static constexpr std::wstring_view c_frozenEdgeDividerName{ L"PART_FrozenEdgeDivider" };
+
+    void UnhookTemplateParts();
+    void UpdateVisualState(bool useTransitions);
+    void OnIsEnabledChanged(const winrt::IInspectable& sender, const winrt::DependencyPropertyChangedEventArgs& args);
+    void OnColumnsVectorChanged(const winrt::IObservableVector<winrt::DataGridColumn>& sender, const winrt::IVectorChangedEventArgs& args);
+
     winrt::IObservableVector<winrt::DataGridColumn> m_columns{ winrt::single_threaded_observable_vector<winrt::DataGridColumn>() };
     winrt::IObservableVector<winrt::IInspectable> m_selectedItems{ winrt::single_threaded_observable_vector<winrt::IInspectable>() };
     winrt::IObservableVector<winrt::DataGridCellInfo> m_selectedCells{ winrt::single_threaded_observable_vector<winrt::DataGridCellInfo>() };
