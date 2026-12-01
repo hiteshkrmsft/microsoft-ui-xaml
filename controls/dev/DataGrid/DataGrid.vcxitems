@@ -33,6 +33,8 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)DataGridColumnGenerator.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)DataGridCellValueResolver.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)DataGridSortController.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DataGridSelectionController.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DataGridCellSelection.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)DataGridColumnHeader.h" />
   </ItemGroup>
   <ItemGroup>
@@ -51,6 +53,8 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)DataGrid_Sorting.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)DataGrid_Selection.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)DataGridSortController.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGridSelectionController.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGridCellSelection.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)DataGridColumnHeader.cpp" />
   </ItemGroup>
   <ItemGroup>

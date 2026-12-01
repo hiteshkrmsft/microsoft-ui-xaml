@@ -138,7 +138,9 @@ void DataGrid::UnhookTemplateParts()
     m_headerElements.clear();
     m_columnHeaderStyle.set(nullptr);
     m_rowClickRevokers.clear();
+    m_rowLostFocusRevokers.clear();
     m_rowStyle.set(nullptr);
+    m_cellSelectedStyle.set(nullptr);
     m_rowFactory.set(nullptr);
 
     m_root.set(nullptr);
@@ -178,6 +180,13 @@ void DataGrid::OnApplyTemplate()
         if (resources && resources.HasKey(rowKey))
         {
             m_rowStyle.set(resources.Lookup(rowKey).try_as<winrt::Style>());
+        }
+
+        // Optional: without it a selected cell (SelectionUnit=Cell) has no selected look.
+        auto const cellSelectedKey = winrt::box_value(winrt::hstring{ c_cellSelectedStyleKey });
+        if (resources && resources.HasKey(cellSelectedKey))
+        {
+            m_cellSelectedStyle.set(resources.Lookup(cellSelectedKey).try_as<winrt::Style>());
         }
     }
 
@@ -241,6 +250,7 @@ void DataGrid::OnColumnsChanged()
     SubscribeToColumns();
     RebuildColumnHeaders();
     m_sortController.OnColumnsChanged();
+    m_selectionController.OnColumnsChanged();
     if (ResolveColumnWidths(m_lastAvailableWidth))
     {
         ++m_widthsVersion;
@@ -473,7 +483,7 @@ winrt::UIElement DataGrid::CreateRowElement()
         rowElement.Style(style);
     }
     rowElement.Content(row);
-    m_rowClickRevokers.push_back(rowElement.Click(winrt::auto_revoke, { this, &DataGrid::OnRowClick }));
+    HookRowSelectionInput(rowElement);
     return rowElement;
 }
 
@@ -540,6 +550,8 @@ void DataGrid::SyncRowElement(const winrt::UIElement& rowElement)
     const auto range = VisibleScrollingRange();
     SyncCells(scrollingPanel, range.first, std::min(range.second, count - 1), frozenCount);
     ApplyHorizontalOffsetToRow(row);
+    // Cells realized by a horizontal scroll take the selection look of their (item, column).
+    UpdateRowSelectionVisual(rowElement);
 }
 
 void DataGrid::SyncCells(const winrt::Grid& panel, int32_t first, int32_t last, int32_t panelStart)
@@ -573,6 +585,8 @@ winrt::FrameworkElement DataGrid::CreateCellElement(const winrt::DataGridColumn&
 {
     winrt::Border cell;
     cell.Padding(winrt::Thickness{ c_cellHorizontalPadding, 0.0, c_cellHorizontalPadding, 0.0 });
+    // Reserved for the selected cell's border (DataGridCellSelectedStyle), so selecting never shifts the content.
+    cell.BorderThickness(winrt::Thickness{ 1.0, 1.0, 1.0, 1.0 });
     cell.Tag(winrt::box_value(columnIndex));
     winrt::Grid::SetColumn(cell, panelColumn);
 
@@ -766,6 +780,12 @@ winrt::AutomationPeer DataGrid::OnCreateAutomationPeer()
 
 void DataGrid::OnKeyDown(winrt::KeyRoutedEventArgs const& args)
 {
+    if (!args.Handled() && HandleSelectionKey(args))
+    {
+        args.Handled(true);
+        return;
+    }
+
     __super::OnKeyDown(args);
 }
 
@@ -801,6 +821,34 @@ void DataGrid::OnPropertyChanged(const winrt::DependencyPropertyChangedEventArgs
         UpdateVisualState(true /* useTransitions */);
         InvalidateMeasure();
     }
+    else if (property == s_SelectionModeProperty)
+    {
+        const auto mode = SelectionMode();
+        if (mode != winrt::DataGridSelectionMode::Extended &&
+            mode != winrt::DataGridSelectionMode::Single &&
+            mode != winrt::DataGridSelectionMode::None)
+        {
+            SetValue(s_SelectionModeProperty, args.OldValue());
+            throw winrt::hresult_invalid_argument(L"SelectionMode is not a DataGridSelectionMode value.");
+        }
+
+        m_selectionController.OnSelectionModeChanged();
+    }
+    else if (property == s_SelectionUnitProperty)
+    {
+        const auto unit = SelectionUnit();
+        if (unit != winrt::DataGridSelectionUnit::FullRow && unit != winrt::DataGridSelectionUnit::Cell)
+        {
+            SetValue(s_SelectionUnitProperty, args.OldValue());
+            throw winrt::hresult_invalid_argument(L"SelectionUnit is not a DataGridSelectionUnit value.");
+        }
+
+        m_selectionController.OnSelectionUnitChanged();
+    }
+    else if (property == s_SelectedItemProperty)
+    {
+        m_selectionController.OnSelectedItemChanged(args.NewValue());
+    }
 }
 
 void DataGrid::OnLoaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
@@ -830,6 +878,8 @@ void DataGrid::OnItemsSourceChanged()
     }
 
     RegenerateColumns();
+    // 05-lld.md "Dependency properties": a new source clears the selection.
+    m_selectionController.OnSourceChanged();
 }
 
 void DataGrid::AttachRowsSource()
@@ -877,6 +927,7 @@ void DataGrid::OnItemsSourceViewCollectionChanged(const winrt::IInspectable& /*s
 
     // A sorted grid shows a snapshot of the source; re-sort it with the same keys.
     m_sortController.OnSourceChanged();
+    m_selectionController.OnSourceCollectionChanged(args);
 }
 
 void DataGrid::RegenerateColumns()
@@ -927,6 +978,7 @@ void DataGrid::OnRepeaterElementPrepared(const winrt::ItemsRepeater& /*sender*/,
 {
     // The repeater sets the row's DataContext before raising this, so the cells hold their bound values.
     MeasureAutoWidthCells(args.Element());
+    UpdateRowSelectionVisual(args.Element());
 }
 
 winrt::IVector<winrt::DataGridColumn> DataGrid::Columns()
@@ -942,10 +994,6 @@ winrt::IVector<winrt::IInspectable> DataGrid::SelectedItems()
 winrt::IVector<winrt::DataGridCellInfo> DataGrid::SelectedCells()
 {
     return m_selectedCells;
-}
-
-void DataGrid::SelectAll()
-{
 }
 
 bool DataGrid::BeginEdit()

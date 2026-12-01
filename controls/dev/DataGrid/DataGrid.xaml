@@ -107,7 +107,33 @@
                                                             </VisualState.Setters>
                                                         </VisualState>
                                                     </VisualStateGroup>
+                                                    <!-- Driven by the selection publish (05-lld.md "Visual state machine"). The indicator
+                                                         bar keeps selection identifiable without colour (B-52). -->
+                                                    <VisualStateGroup x:Name="SelectionStates">
+                                                        <VisualState x:Name="Unselected" />
+                                                        <VisualState x:Name="Selected">
+                                                            <VisualState.Setters>
+                                                                <Setter Target="PART_RowSelectionBackground.Opacity" Value="1" />
+                                                                <Setter Target="PART_RowSelectionIndicator.Opacity" Value="1" />
+                                                            </VisualState.Setters>
+                                                        </VisualState>
+                                                    </VisualStateGroup>
                                                 </VisualStateManager.VisualStateGroups>
+                                                <Border x:Name="PART_RowSelectionBackground"
+                                                        Background="{ThemeResource DataGridRowBackgroundSelected}"
+                                                        BorderBrush="{ThemeResource DataGridRowBorderBrushSelected}"
+                                                        BorderThickness="1"
+                                                        Opacity="0"
+                                                        IsHitTestVisible="False" />
+                                                <Rectangle x:Name="PART_RowSelectionIndicator"
+                                                           Width="3"
+                                                           Margin="0,6,0,6"
+                                                           RadiusX="1.5"
+                                                           RadiusY="1.5"
+                                                           HorizontalAlignment="Left"
+                                                           Fill="{ThemeResource DataGridSelectionIndicatorBrush}"
+                                                           Opacity="0"
+                                                           IsHitTestVisible="False" />
                                                 <ContentPresenter x:Name="RowContentPresenter"
                                                                   Content="{TemplateBinding Content}"
                                                                   Padding="{TemplateBinding Padding}"
@@ -118,6 +144,11 @@
                                         </ControlTemplate>
                                     </Setter.Value>
                                 </Setter>
+                            </Style>
+                            <!-- Selected cell (SelectionUnit=Cell). Cells reserve a 1px border, so only brushes change. -->
+                            <Style x:Key="DataGridCellSelectedStyle" TargetType="Border">
+                                <Setter Property="Background" Value="{ThemeResource DataGridCellBackgroundSelected}" />
+                                <Setter Property="BorderBrush" Value="{ThemeResource DataGridCellBorderBrushSelected}" />
                             </Style>
                         </Grid.Resources>
                         <VisualStateManager.VisualStateGroups>

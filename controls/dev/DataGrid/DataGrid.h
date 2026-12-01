@@ -11,6 +11,7 @@
 #include "DataGridColumnGenerator.h"
 #include "DataGridColumnLayout.h"
 #include "DataGridRowsView.h"
+#include "DataGridSelectionController.h"
 #include "DataGridSortController.h"
 
 class DataGrid :
@@ -50,6 +51,7 @@ public:
     uint32_t SourceGeneration() const noexcept { return m_rowsView.Generation(); }
     DataGridRowsView const& RowsView() const noexcept { return m_rowsView; }
     DataGridColumnLayout const& ColumnLayout() const noexcept { return m_columnLayout; }
+    DataGridSelectionController& SelectionController() noexcept { return m_selectionController; }
     winrt::Panel ColumnHeadersPresenter() const { return m_columnHeadersPresenter.get(); }
     winrt::ScrollViewer RowsScrollViewer() const { return m_scrollViewer.get(); }
     winrt::ItemsRepeater RowsRepeater() const { return m_rowsRepeater.get(); }
@@ -62,6 +64,11 @@ public:
     void RaiseSorting(const winrt::DataGridSortingEventArgs& args);
     void OnSortApplied();
 
+    // Selection (DataGrid_Selection.cpp), called by DataGridSelectionController.
+    void RaiseSelectionChanged(const winrt::DataGridSelectionChangedEventArgs& args);
+    // Refreshes the selection visuals of the realized rows and cells.
+    void OnSelectionApplied();
+
 private:
     static constexpr std::wstring_view c_rootName{ L"PART_Root" };
     static constexpr std::wstring_view c_columnHeadersHostName{ L"PART_ColumnHeadersHost" };
@@ -72,6 +79,7 @@ private:
     // Optional resource in PART_Root.Resources (DataGrid.xaml).
     static constexpr std::wstring_view c_columnHeaderStyleKey{ L"DataGridColumnHeaderStyle" };
     static constexpr std::wstring_view c_rowStyleKey{ L"DataGridRowStyle" };
+    static constexpr std::wstring_view c_cellSelectedStyleKey{ L"DataGridCellSelectedStyle" };
 
     static constexpr double c_rowMinHeight{ 32.0 };
     static constexpr double c_cellHorizontalPadding{ 12.0 };
@@ -126,9 +134,18 @@ private:
     void RefreshColumnHeaderSortState(size_t columnIndex);
     bool TryKeyboardResizeColumn(int32_t columnIndex, double delta);
 
-    // Row activation selects the row's item (DataGrid_Selection.cpp).
+    // Row activation selects the row's item or the pressed cell (DataGrid_Selection.cpp).
+    void HookRowSelectionInput(const winrt::Button& rowElement);
     void OnRowClick(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
-    void SelectRowItem(const winrt::IInspectable& item, bool toggle);
+    void OnRowPointerPressed(const winrt::IInspectable& sender, const winrt::Microsoft::UI::Xaml::Input::PointerRoutedEventArgs& args);
+    void OnRowKeyDown(const winrt::IInspectable& sender, const winrt::KeyRoutedEventArgs& args);
+    void OnRowLostFocus(const winrt::IInspectable& sender);
+    void SelectFromRow(const winrt::UIElement& rowElement, int32_t pressedColumnIndex, bool toggle, bool range);
+    // The item the repeater realized the row for; the DataContext only for a row the repeater is not showing.
+    winrt::IInspectable RowItemOf(const winrt::UIElement& rowElement);
+    winrt::DataGridColumn SelectionColumnFor(int32_t pressedColumnIndex);
+    bool HandleSelectionKey(const winrt::KeyRoutedEventArgs& args);
+    void UpdateRowSelectionVisual(const winrt::UIElement& rowElement);
 
     winrt::IObservableVector<winrt::DataGridColumn> m_columns{ winrt::single_threaded_observable_vector<winrt::DataGridColumn>() };
     winrt::IObservableVector<winrt::IInspectable> m_selectedItems{ winrt::single_threaded_observable_vector<winrt::IInspectable>() };
@@ -162,6 +179,7 @@ private:
     std::vector<winrt::UIElement::KeyDown_revoker> m_headerKeyDownRevokers;
     // Per row element; rows are pooled by m_rowFactory, so this grows only with the realized + pooled rows.
     std::vector<winrt::ButtonBase::Click_revoker> m_rowClickRevokers;
+    std::vector<winrt::UIElement::LostFocus_revoker> m_rowLostFocusRevokers;
 
     // Code-built header and row visuals (stock elements until the private primitives exist).
     tracker_ref<winrt::StackPanel> m_frozenHeadersPanel{ this };
@@ -169,11 +187,13 @@ private:
     std::vector<winrt::FrameworkElement> m_headerElements;
     tracker_ref<winrt::Style> m_columnHeaderStyle{ this };
     tracker_ref<winrt::Style> m_rowStyle{ this };
+    tracker_ref<winrt::Style> m_cellSelectedStyle{ this };
     tracker_ref<winrt::Microsoft::UI::Xaml::IElementFactory> m_rowFactory{ this };
     tracker_ref<winrt::IValueConverter> m_checkGlyphConverter{ this };
 
     DataGridRowsView m_rowsView{ this };
     DataGridSortController m_sortController{ *this, m_rowsView };
+    DataGridSelectionController m_selectionController{ *this, m_rowsView, m_selectedItems, m_selectedCells };
     DataGridColumnLayout m_columnLayout;
     DataGridColumnGenerator m_columnGenerator;
     std::vector<winrt::DataGridColumn> m_generatedColumns;
@@ -186,4 +206,12 @@ private:
     double m_lastAvailableWidth{ std::numeric_limits<double>::infinity() };
     std::pair<int32_t, int32_t> m_lastVisibleRange{ 0, -1 };
     bool m_isRowsSourceAttached{ false };
+
+    // The cell under the last press on a row, consumed by that row's Click (SelectionUnit=Cell). A key press on the
+    // row clears it so a keyboard activation never uses a stale pointer column.
+    winrt::weak_ref<winrt::UIElement> m_pressedRow{ nullptr };
+    int32_t m_pressedColumnIndex{ -1 };
+    // The row that Space already selected on key down; the Button's key-up Click for that press is consumed, not
+    // applied a second time (a second Ctrl+Space toggle would undo the first).
+    winrt::weak_ref<winrt::UIElement> m_keySelectedRow{ nullptr };
 };
