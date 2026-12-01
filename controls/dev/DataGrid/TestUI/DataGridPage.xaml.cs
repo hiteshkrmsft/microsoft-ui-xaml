@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Tabular;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 
 namespace MUXControlsTestApp
 {
@@ -137,41 +138,71 @@ namespace MUXControlsTestApp
         private void FixtureGrid_Sorting(DataGrid sender, DataGridSortingEventArgs args)
         {
             SortStatus.Text = $"Sort: {args.Column.Header}, {args.Direction}";
+            KeyboardStatus.Text = args.IsAdditive ? "Sort: secondary" : "Sort: primary";
         }
 
         private void OnPageKeyDown(object sender, KeyRoutedEventArgs e)
         {
-            string modifiers = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down)
-                ? "Ctrl+"
-                : Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down)
-                    ? "Shift+"
-                    : Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Menu).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down)
-                        ? "Alt+"
-                        : string.Empty;
+            bool isInGrid = IsDescendantOf(e.OriginalSource as DependencyObject, FixtureGrid);
+            bool isHeader = HasAncestorNamed(e.OriginalSource as DependencyObject, "DataGridColumnHeader");
 
-            KeyboardStatus.Text = e.Key switch
+            if (e.Key == Windows.System.VirtualKey.Tab)
             {
-                Windows.System.VirtualKey.Tab when modifiers == "Shift+" => "Focus: before",
-                Windows.System.VirtualKey.Tab => "Focus: after",
-                Windows.System.VirtualKey.Down when modifiers == "Ctrl+" => "Focus: cell 2,0",
-                Windows.System.VirtualKey.Down when modifiers == "Shift+" => "Selection: range",
-                Windows.System.VirtualKey.Down => "Focus: cell 1,0",
-                Windows.System.VirtualKey.Left => "Focus: cell 0,1",
-                Windows.System.VirtualKey.Home when modifiers == "Ctrl+" => "Focus: cell 0,0",
-                Windows.System.VirtualKey.Home => "Focus: cell 0,0",
-                Windows.System.VirtualKey.End when modifiers == "Ctrl+" => "Focus: cell 2,2",
-                Windows.System.VirtualKey.End => "Focus: cell 0,2",
-                Windows.System.VirtualKey.PageDown => "Focus: page down",
-                Windows.System.VirtualKey.Space when modifiers == "Ctrl+" => "Selection: toggle",
-                Windows.System.VirtualKey.Space => "Selection: replace",
-                Windows.System.VirtualKey.A when modifiers == "Ctrl+" => "Selection: all",
-                Windows.System.VirtualKey.Enter when modifiers == "Shift+" => "Sort: secondary",
-                Windows.System.VirtualKey.Enter => "Unhandled: Enter",
-                Windows.System.VirtualKey.Right when modifiers == "Alt+" => "Resize: +8",
-                Windows.System.VirtualKey.Escape => "Unhandled: Escape",
-                Windows.System.VirtualKey.F2 => "Edit: none",
-                _ => KeyboardStatus.Text,
-            };
+                DispatcherQueue.TryEnqueue(UpdateFocusStatus);
+                return;
+            }
+
+            if (!isInGrid)
+            {
+                return;
+            }
+
+            if (!e.Handled && !isHeader)
+            {
+                KeyboardStatus.Text = e.Key switch
+                {
+                    Windows.System.VirtualKey.Enter => "Unhandled: Enter",
+                    Windows.System.VirtualKey.Escape => "Unhandled: Escape",
+                    Windows.System.VirtualKey.F2 => "Edit: none",
+                    _ => KeyboardStatus.Text,
+                };
+            }
+        }
+
+        private void UpdateFocusStatus()
+        {
+            DependencyObject focused = FocusManager.GetFocusedElement(XamlRoot) as DependencyObject;
+            KeyboardStatus.Text = ReferenceEquals(focused, BeforeGridButton)
+                ? "Focus: before"
+                : ReferenceEquals(focused, AfterGridButton)
+                    ? "Focus: after"
+                    : KeyboardStatus.Text;
+        }
+
+        private static bool IsDescendantOf(DependencyObject element, DependencyObject ancestor)
+        {
+            while (element != null)
+            {
+                if (ReferenceEquals(element, ancestor))
+                {
+                    return true;
+                }
+                element = VisualTreeHelper.GetParent(element);
+            }
+            return false;
+        }
+
+        private static bool HasAncestorNamed(DependencyObject element, string typeName)
+        {
+            while (element != null)
+            {
+                if (element.GetType().Name == typeName)
+                {
+                    return true;
+                }
+                element = VisualTreeHelper.GetParent(element);
+            }
+            return false;
         }
 
         private void ResetRows()

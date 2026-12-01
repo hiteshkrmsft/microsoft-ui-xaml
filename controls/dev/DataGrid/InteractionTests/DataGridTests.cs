@@ -106,16 +106,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 foreach (KeyboardCase testCase in KeyboardCases)
                 {
                     InvokeButton("ResetFixtureButton");
+                    testCase.Setup?.Invoke();
                     UIObject start = testCase.Start == "before"
                         ? RequireElement("BeforeGridButton")
                         : testCase.Start == "after"
                             ? RequireElement("AfterGridButton")
-                            : RequireRowsHost().Children[0];
+                            : testCase.Start == "header"
+                                ? RequireHeader("Customer")
+                                : RequireCell(0, 0);
                     start.SetFocus();
                     testCase.Send();
                     Wait.ForIdle();
-                    Verify.AreEqual(testCase.ExpectedStatus, RequireElement("DataGridKeyboardStatus").Name,
-                        $"Keyboard case '{testCase.Name}' produced the wrong focus/state result.");
+                    ElementCache.Clear();
+                    if (testCase.ExpectedStatus != null)
+                    {
+                        Verify.AreEqual(testCase.ExpectedStatus, RequireElement("DataGridKeyboardStatus").Name,
+                            $"Keyboard case '{testCase.Name}' produced the wrong state result.");
+                    }
+                    testCase.VerifyResult?.Invoke();
                 }
             }
         }
@@ -192,7 +200,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 customer.SetFocus();
                 KeyboardHelper.PressKey(Key.Left);
                 Wait.ForIdle();
-                Verify.AreEqual("Focus: header 1", RequireElement("DataGridKeyboardStatus").Name);
+                ElementCache.Clear();
+                Verify.IsTrue(RequireHeader("Order").HasKeyboardFocus,
+                    "Left from the first logical header in RTL must focus the next visual header.");
             }
         }
 
@@ -284,30 +294,34 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         private static readonly IReadOnlyList<KeyboardCase> KeyboardCases = new[]
         {
-            new KeyboardCase("Tab entry", "before", () => KeyboardHelper.PressKey(Key.Tab), "Focus: cell 0,0"),
-            new KeyboardCase("Shift+Tab entry", "after", () => KeyboardHelper.PressKey(Key.Tab, ModifierKey.Shift), "Focus: cell 0,0"),
-            new KeyboardCase("Tab exit", "body", () => KeyboardHelper.PressKey(Key.Tab), "Focus: after"),
-            new KeyboardCase("Shift+Tab exit", "body", () => KeyboardHelper.PressKey(Key.Tab, ModifierKey.Shift), "Focus: before"),
-            new KeyboardCase("Arrows", "body", () => KeyboardHelper.PressKey(Key.Down), "Focus: cell 1,0"),
-            new KeyboardCase("RTL arrows", "body", () => KeyboardHelper.PressKey(Key.Left), "Focus: cell 0,1"),
-            new KeyboardCase("Home", "body", () => KeyboardHelper.PressKey(Key.Home), "Focus: cell 0,0"),
-            new KeyboardCase("End", "body", () => KeyboardHelper.PressKey(Key.End), "Focus: cell 0,2"),
-            new KeyboardCase("Ctrl+Home", "body", () => KeyboardHelper.PressKey(Key.Home, ModifierKey.Control), "Focus: cell 0,0"),
-            new KeyboardCase("Ctrl+End", "body", () => KeyboardHelper.PressKey(Key.End, ModifierKey.Control), "Focus: cell 2,2"),
-            new KeyboardCase("Ctrl+arrows", "body", () => KeyboardHelper.PressKey(Key.Down, ModifierKey.Control), "Focus: cell 2,0"),
-            new KeyboardCase("Page", "body", () => KeyboardHelper.PressKey(Key.PageDown), "Focus: page down"),
-            new KeyboardCase("Space", "body", () => KeyboardHelper.PressKey(Key.Space), "Selection: replace"),
-            new KeyboardCase("Ctrl+Space", "body", () => KeyboardHelper.PressKey(Key.Space, ModifierKey.Control), "Selection: toggle"),
-            new KeyboardCase("Shift range", "body", () => KeyboardHelper.PressKey(Key.Down, ModifierKey.Shift), "Selection: range"),
-            new KeyboardCase("Ctrl+A", "body", () => KeyboardHelper.PressKey(Key.a, ModifierKey.Control), "Selection: all"),
-            new KeyboardCase("Header sort", "body", () => KeyboardHelper.PressKey(Key.Enter), "Sort: primary"),
-            new KeyboardCase("Add sort", "body", () => KeyboardHelper.PressKey(Key.Enter, ModifierKey.Shift), "Sort: secondary"),
-            new KeyboardCase("Header resize", "body", () => KeyboardHelper.PressKey(Key.Right, ModifierKey.Alt), "Resize: +8"),
-            new KeyboardCase("Header down", "body", () => KeyboardHelper.PressKey(Key.Down), "Focus: cell 0,0"),
+            new KeyboardCase("Tab entry", "before", () => KeyboardHelper.PressKey(Key.Tab), null, verifyResult: () => VerifyCellFocused(0, 0)),
+            new KeyboardCase("Shift+Tab entry", "after", () => KeyboardHelper.PressKey(Key.Tab, ModifierKey.Shift), null, verifyResult: () => VerifyCellFocused(0, 0)),
+            new KeyboardCase("Tab exit", "body", () => KeyboardHelper.PressKey(Key.Tab), null, verifyResult: () => Verify.IsTrue(RequireElement("AfterGridButton").HasKeyboardFocus)),
+            new KeyboardCase("Shift+Tab exit", "body", () => KeyboardHelper.PressKey(Key.Tab, ModifierKey.Shift), null, verifyResult: () => Verify.IsTrue(RequireElement("BeforeGridButton").HasKeyboardFocus)),
+            new KeyboardCase("Arrows", "body", () => KeyboardHelper.PressKey(Key.Down), null, verifyResult: () => VerifyCellFocused(1, 0)),
+            new KeyboardCase("RTL arrows", "body", () => KeyboardHelper.PressKey(Key.Left), null,
+                setup: () => InvokeButton("ToggleRtlButton"), verifyResult: () => VerifyCellFocused(0, 1)),
+            new KeyboardCase("Home", "body", () => KeyboardHelper.PressKey(Key.Home), null, verifyResult: () => VerifyCellFocused(0, 0)),
+            new KeyboardCase("End", "body", () => KeyboardHelper.PressKey(Key.End), null, verifyResult: () => VerifyCellFocused(0, 2)),
+            new KeyboardCase("Ctrl+Home", "body", () => KeyboardHelper.PressKey(Key.Home, ModifierKey.Control), null, verifyResult: () => VerifyCellFocused(0, 0)),
+            new KeyboardCase("Ctrl+End", "body", () => KeyboardHelper.PressKey(Key.End, ModifierKey.Control), null, verifyResult: () => VerifyCellFocused(2, 2)),
+            new KeyboardCase("Ctrl+arrows", "body", () => KeyboardHelper.PressKey(Key.Down, ModifierKey.Control), null, verifyResult: () => VerifyCellFocused(2, 0)),
+            new KeyboardCase("Page", "body", () => KeyboardHelper.PressKey(Key.PageDown), null, verifyResult: () => VerifyCellFocused(2, 0)),
+            new KeyboardCase("Space", "body", () => KeyboardHelper.PressKey(Key.Space), null, verifyResult: () => VerifySelectionStatus("Selected: 1")),
+            new KeyboardCase("Ctrl+Space", "body", () => KeyboardHelper.PressKey(Key.Space, ModifierKey.Control), null, verifyResult: () => VerifySelectionStatus("Selected: 1")),
+            new KeyboardCase("Shift range", "body", () => KeyboardHelper.PressKey(Key.Down, ModifierKey.Shift), null, verifyResult: () => VerifySelectionStatus("Selected: 2")),
+            new KeyboardCase("Ctrl+A", "body", () => KeyboardHelper.PressKey(Key.a, ModifierKey.Control), null, verifyResult: () => VerifySelectionStatus("Selected: 3")),
+            new KeyboardCase("Header sort", "header", () => KeyboardHelper.PressKey(Key.Enter), "Sort: primary", verifyResult: VerifyCustomerSort),
+            new KeyboardCase("Add sort", "header", () => KeyboardHelper.PressKey(Key.Enter, ModifierKey.Shift), "Sort: secondary", verifyResult: VerifyCustomerSort),
+            new KeyboardCase("Header resize", "header", () => KeyboardHelper.PressKey(Key.Right, ModifierKey.Alt), null,
+                setup: CaptureCustomerHeaderWidth, verifyResult: VerifyCustomerHeaderResized),
+            new KeyboardCase("Header down", "header", () => KeyboardHelper.PressKey(Key.Down), null, verifyResult: () => VerifyCellFocused(0, 0)),
             new KeyboardCase("Enter bubble", "body", () => KeyboardHelper.PressKey(Key.Enter), "Unhandled: Enter"),
             new KeyboardCase("Escape bubble", "body", () => KeyboardHelper.PressKey(Key.Escape), "Unhandled: Escape"),
             new KeyboardCase("F2 no edit", "body", () => KeyboardHelper.PressKey(Key.F2), "Edit: none"),
         };
+
+        private static double _customerHeaderWidth;
 
         private static UIObject RequireGrid()
         {
@@ -319,6 +333,50 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             UIObject grid = RequireGrid();
             Verify.IsGreaterThan(grid.Children.Count, 1, "DataGrid must expose a rows host.");
             return grid.Children[grid.Children.Count - 1];
+        }
+
+        private static UIObject RequireCell(int row, int column)
+        {
+            var gridPattern = new GridImplementation<UIObject>(RequireGrid(), UIObject.Factory);
+            UIObject cell = gridPattern.GetCell(row, column);
+            Verify.IsNotNull(cell, $"Cell ({row},{column}) was not exposed through Grid.");
+            return cell;
+        }
+
+        private static void VerifyCellFocused(int row, int column)
+        {
+            Verify.IsTrue(RequireCell(row, column).HasKeyboardFocus,
+                $"Cell ({row},{column}) must have UIA keyboard focus.");
+        }
+
+        private static void VerifyCustomerHeaderFocused()
+        {
+            Verify.IsTrue(RequireHeader("Customer").HasKeyboardFocus,
+                "Keyboard header commands must leave focus on the Customer header.");
+        }
+
+        private static void VerifyCustomerSort()
+        {
+            VerifyCustomerHeaderFocused();
+            Verify.IsTrue(RequireElement("DataGridSortStatus").Name.Contains("Customer"),
+                "Keyboard sorting must raise the DataGrid Sorting event for Customer.");
+        }
+
+        private static void VerifySelectionStatus(string expected)
+        {
+            Verify.AreEqual(expected, RequireElement("DataGridSelectionStatus").Name);
+        }
+
+        private static void CaptureCustomerHeaderWidth()
+        {
+            _customerHeaderWidth = RequireHeader("Customer").BoundingRectangle.Width;
+        }
+
+        private static void VerifyCustomerHeaderResized()
+        {
+            VerifyCustomerHeaderFocused();
+            Verify.AreEqual(_customerHeaderWidth + 8, RequireHeader("Customer").BoundingRectangle.Width,
+                "Alt+Right must resize the LTR header by 8 DIP.");
         }
 
         private static UIObject RequireHeader(string name)
@@ -369,18 +427,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         private sealed class KeyboardCase
         {
-            public KeyboardCase(string name, string start, Action send, string expectedStatus)
+            public KeyboardCase(
+                string name,
+                string start,
+                Action send,
+                string expectedStatus,
+                Action setup = null,
+                Action verifyResult = null)
             {
                 Name = name;
                 Start = start;
                 Send = send;
                 ExpectedStatus = expectedStatus;
+                Setup = setup;
+                VerifyResult = verifyResult;
             }
 
             public string Name { get; }
             public string Start { get; }
             public Action Send { get; }
             public string ExpectedStatus { get; }
+            public Action Setup { get; }
+            public Action VerifyResult { get; }
         }
     }
 }
