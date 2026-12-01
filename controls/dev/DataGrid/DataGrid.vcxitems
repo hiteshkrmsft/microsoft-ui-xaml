@@ -28,6 +28,9 @@
     <ClInclude Include="$(MSBuildThisFileDirectory)DataGridSelectionChangedEventArgs.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)DataGridSortingEventArgs.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)DataGridAutomationPeer.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DataGridRowsView.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DataGridColumnLayout.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DataGridColumnGenerator.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="$(MSBuildThisFileDirectory)DataGrid.cpp" />
@@ -39,6 +42,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)DataGridSelectionChangedEventArgs.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)DataGridSortingEventArgs.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)DataGridAutomationPeer.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGridRowsView.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGridColumnLayout.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)DataGridColumnGenerator.cpp" />
   </ItemGroup>
   <ItemGroup>
     <!-- The 'en-us' literal is rewritten to '**' by ExpandEnUSPRIResourceToWildcards in

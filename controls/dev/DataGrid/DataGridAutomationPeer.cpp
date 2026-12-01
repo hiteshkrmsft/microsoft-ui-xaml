@@ -27,6 +27,34 @@ winrt::AutomationControlType DataGridAutomationPeer::GetAutomationControlTypeCor
     return winrt::AutomationControlType::DataGrid;
 }
 
+winrt::IVector<winrt::AutomationPeer> DataGridAutomationPeer::GetChildrenCore()
+{
+    auto const grid = Owner().try_as<winrt::DataGrid>();
+    auto const gridImpl = grid ? winrt::get_self<DataGrid>(grid) : nullptr;
+    auto const headersPresenter = gridImpl ? gridImpl->ColumnHeadersPresenter() : nullptr;
+    auto const scrollViewer = gridImpl ? gridImpl->RowsScrollViewer() : nullptr;
+    if (!headersPresenter || !scrollViewer)
+    {
+        return __super::GetChildrenCore();
+    }
+
+    // Children are [column headers host, rows host] in that order; the headers panel has no peer of its own.
+    if (m_columnHeadersPeerOwner.get() != headersPresenter || !m_columnHeadersPeer.get())
+    {
+        m_columnHeadersPeer.set(winrt::FrameworkElementAutomationPeer(headersPresenter));
+        m_columnHeadersPeerOwner = winrt::make_weak(headersPresenter);
+    }
+
+    auto children = winrt::single_threaded_vector<winrt::AutomationPeer>();
+    children.Append(m_columnHeadersPeer.get());
+    if (auto const rowsPeer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(scrollViewer))
+    {
+        children.Append(rowsPeer);
+    }
+
+    return children;
+}
+
 int32_t DataGridAutomationPeer::RowCount()
 {
     return 0;

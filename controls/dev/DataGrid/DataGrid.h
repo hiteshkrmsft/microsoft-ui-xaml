@@ -8,6 +8,9 @@
 
 #include "DataGrid.g.h"
 #include "DataGrid.properties.h"
+#include "DataGridColumnGenerator.h"
+#include "DataGridColumnLayout.h"
+#include "DataGridRowsView.h"
 
 class DataGrid :
     public ReferenceTracker<DataGrid, winrt::implementation::DataGridT>,
@@ -42,6 +45,17 @@ public:
     bool CommitEdit();
     bool CancelEdit();
 
+    // Internal surface (05-lld.md "Classes and responsibilities").
+    uint32_t SourceGeneration() const noexcept { return m_rowsView.Generation(); }
+    DataGridRowsView const& RowsView() const noexcept { return m_rowsView; }
+    DataGridColumnLayout const& ColumnLayout() const noexcept { return m_columnLayout; }
+    winrt::Panel ColumnHeadersPresenter() const { return m_columnHeadersPresenter.get(); }
+    winrt::ScrollViewer RowsScrollViewer() const { return m_scrollViewer.get(); }
+
+    // Row realization for DataGridRowFactory.
+    winrt::UIElement CreateRowElement();
+    void SyncRowElement(winrt::UIElement const& rowElement);
+
 private:
     static constexpr std::wstring_view c_rootName{ L"PART_Root" };
     static constexpr std::wstring_view c_columnHeadersHostName{ L"PART_ColumnHeadersHost" };
@@ -50,10 +64,50 @@ private:
     static constexpr std::wstring_view c_rowsRepeaterName{ L"PART_RowsRepeater" };
     static constexpr std::wstring_view c_frozenEdgeDividerName{ L"PART_FrozenEdgeDivider" };
 
+    static constexpr double c_rowMinHeight{ 32.0 };
+    static constexpr double c_headerMinHeight{ 32.0 };
+    static constexpr double c_cellHorizontalPadding{ 12.0 };
+    static constexpr double c_checkGlyphSize{ 16.0 };
+
     void UnhookTemplateParts();
     void UpdateVisualState(bool useTransitions);
     void OnIsEnabledChanged(const winrt::IInspectable& sender, const winrt::DependencyPropertyChangedEventArgs& args);
     void OnColumnsVectorChanged(const winrt::IObservableVector<winrt::DataGridColumn>& sender, const winrt::IVectorChangedEventArgs& args);
+    void OnColumnPropertyChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& property);
+    void OnLoaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
+    void OnUnloaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
+    void OnItemsSourceViewCollectionChanged(const winrt::IInspectable& sender, const winrt::NotifyCollectionChangedEventArgs& args);
+    void OnScrollViewerViewChanging(const winrt::IInspectable& sender, const winrt::ScrollViewerViewChangingEventArgs& args);
+    void OnScrollViewerViewChanged(const winrt::IInspectable& sender, const winrt::ScrollViewerViewChangedEventArgs& args);
+    void OnRepeaterElementPrepared(const winrt::ItemsRepeater& sender, const winrt::ItemsRepeaterElementPreparedEventArgs& args);
+
+    // Source (05-lld.md "Data flow" 1-2).
+    void OnItemsSourceChanged();
+    void AttachRowsSource();
+    void DetachRowsSource();
+    void RegenerateColumns();
+    void RemoveGeneratedColumns();
+
+    // Columns, widths and frozen block.
+    void OnColumnsChanged();
+    void SubscribeToColumns();
+    int32_t EffectiveFrozenColumnCount();
+    bool ResolveColumnWidths(double availableWidth);
+    void UpdateColumnActualWidths();
+    double ViewportWidth() const;
+    std::pair<int32_t, int32_t> VisibleScrollingRange();
+    void UpdateFrozenEdgeDivider();
+
+    // Headers and rows.
+    void RebuildColumnHeaders();
+    void UpdateColumnHeaderWidths();
+    winrt::FrameworkElement CreateColumnHeaderElement(const winrt::DataGridColumn& column, int32_t columnIndex);
+    winrt::FrameworkElement CreateCellElement(const winrt::DataGridColumn& column, int32_t columnIndex, int32_t panelColumn);
+    void SyncCells(const winrt::Grid& panel, int32_t first, int32_t last, int32_t panelStart);
+    void SyncAllRowElements();
+    void ApplyHorizontalOffset(double offset);
+    void ApplyHorizontalOffsetToRow(const winrt::Grid& row);
+    void MeasureAutoWidthCells(const winrt::UIElement& rowElement);
 
     winrt::IObservableVector<winrt::DataGridColumn> m_columns{ winrt::single_threaded_observable_vector<winrt::DataGridColumn>() };
     winrt::IObservableVector<winrt::IInspectable> m_selectedItems{ winrt::single_threaded_observable_vector<winrt::IInspectable>() };
@@ -79,4 +133,27 @@ private:
     winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
     winrt::FrameworkElement::Unloaded_revoker m_unloadedRevoker{};
     winrt::Control::IsEnabledChanged_revoker m_isEnabledChangedRevoker{};
+    // RegisterPropertyChangedCallback(Header, Width, MinWidth, MaxWidth) per column; rebuilt on Columns changes.
+    std::vector<PropertyChanged_revoker> m_columnPropertyRevokers;
+
+    // Code-built header and row visuals (stock elements until the private primitives exist).
+    tracker_ref<winrt::StackPanel> m_frozenHeadersPanel{ this };
+    tracker_ref<winrt::StackPanel> m_scrollingHeadersPanel{ this };
+    std::vector<winrt::FrameworkElement> m_headerElements;
+    tracker_ref<winrt::Microsoft::UI::Xaml::IElementFactory> m_rowFactory{ this };
+    tracker_ref<winrt::IValueConverter> m_checkGlyphConverter{ this };
+
+    DataGridRowsView m_rowsView{ this };
+    DataGridColumnLayout m_columnLayout;
+    DataGridColumnGenerator m_columnGenerator;
+    std::vector<winrt::DataGridColumn> m_generatedColumns;
+    std::vector<double> m_autoCellWidths;
+
+    // Rows stamp (columns version, widths version) in their Tag; a mismatch rebuilds or re-sizes them.
+    uint32_t m_columnsVersion{ 1 };
+    uint32_t m_widthsVersion{ 1 };
+    double m_horizontalOffset{ 0.0 };
+    double m_lastAvailableWidth{ std::numeric_limits<double>::infinity() };
+    std::pair<int32_t, int32_t> m_lastVisibleRange{ 0, -1 };
+    bool m_isRowsSourceAttached{ false };
 };

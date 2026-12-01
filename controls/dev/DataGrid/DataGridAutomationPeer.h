@@ -19,6 +19,7 @@ public:
     winrt::IInspectable GetPatternCore(winrt::PatternInterface const& patternInterface);
     hstring GetClassNameCore();
     winrt::AutomationControlType GetAutomationControlTypeCore();
+    winrt::IVector<winrt::AutomationPeer> GetChildrenCore();
 
     // IGridProvider
     int32_t RowCount();
@@ -50,4 +51,9 @@ public:
         winrt::IRawElementProviderSimple const& startAfter,
         winrt::AutomationProperty const& property,
         winrt::IInspectable const& value);
+
+private:
+    // Peer for the column-headers host; cached so the UIA element keeps its identity across walks.
+    tracker_ref<winrt::AutomationPeer> m_columnHeadersPeer{ this };
+    winrt::weak_ref<winrt::Panel> m_columnHeadersPeerOwner{ nullptr };
 };
